@@ -1,0 +1,177 @@
+.topbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: 4.5rem;
+  padding: 0 clamp(1rem, 3vw, 3rem);
+}
+
+/* Keeps the links readable when bright page content scrolls below them. */
+.topbar::before {
+  position: absolute;
+  inset: 0 0 -2rem;
+  z-index: -1;
+  background: linear-gradient(rgb(var(--color-ink-rgb) / 72%), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-paper);
+  text-decoration: none;
+}
+
+.logo__mark {
+  width: 2.75rem;
+  height: auto;
+  transition: transform 400ms var(--ease-out);
+}
+
+.logo:hover .logo__mark {
+  transform: translate(3px, -3px);
+}
+
+.logo__name {
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.topbar__sections {
+  display: flex;
+  gap: clamp(1rem, 2.4vw, 2.25rem);
+  margin-left: clamp(1rem, 4vw, 4rem);
+}
+
+.topbar__sections a {
+  position: relative;
+  padding: 0.75rem 0;
+  color: var(--color-paper);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.topbar__sections a::after {
+  position: absolute;
+  inset: auto 0 0.5rem;
+  height: 2px;
+  background: var(--color-dawn);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-out);
+}
+
+.topbar__sections a:hover::after,
+.topbar__sections a:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+
+.icon-button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-paper);
+  cursor: pointer;
+  place-items: center;
+  transition:
+    background 180ms ease,
+    transform 180ms var(--ease-out);
+}
+
+.icon-button:hover {
+  background: rgb(186 216 243 / 20%);
+}
+
+.icon-button:active {
+  transform: scale(0.92);
+}
+
+.pilot {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-right: 0.5rem;
+  padding: 0 1rem 0 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: rgb(var(--color-ink-rgb) / 34%);
+  color: var(--color-paper);
+  font-size: 0.9375rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 180ms ease;
+}
+
+.pilot:hover {
+  border-color: var(--color-paper);
+}
+
+/* On phones the section links get their own row below the logo. */
+@media (max-width: 47rem) {
+  .topbar__sections {
+    position: absolute;
+    top: 3.75rem;
+    left: clamp(1rem, 3vw, 3rem);
+    gap: 1.5rem;
+    margin: 0;
+  }
+}
+
+@media (max-width: 34rem) {
+  .topbar {
+    gap: 0.5rem;
+  }
+
+  .logo__name {
+    font-size: 1.5rem;
+  }
+
+  .logo__mark {
+    width: 2.125rem;
+  }
+
+  .topbar__actions {
+    gap: 0;
+  }
+
+  .pilot {
+    margin-right: 0;
+    padding: 0 0.625rem;
+  }
+
+  .pilot span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}

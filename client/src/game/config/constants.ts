@@ -10,11 +10,11 @@ export const ASSET_MAX_RETRIES = 2;
 
 /** Colours used inside the canvas. Keep in step with `styles/tokens.css`. */
 export const COLORS = {
-  ink: '#0d1b2a',
-  skyHigh: '#1b4469',
-  skyLow: '#6fa3c0',
-  dawn: '#f4a968',
-  paper: '#f3ede2',
+  ink: '#0a1a30',
+  skyHigh: '#12427f',
+  skyLow: '#5ca4dc',
+  dawn: '#ff9b4a',
+  paper: '#f5f9fd',
 } as const;
 
 /** Scene names in one place, so a typo is a compile error. */
@@ -22,4 +22,5 @@ export const SceneKey = {
   Boot: 'Boot',
   Preload: 'Preload',
   Standby: 'Standby',
+  Sky: 'Sky',
 } as const;

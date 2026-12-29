@@ -107,6 +107,8 @@ Each boss has an entrance, a health bar, 2 or 3 phases, and one signature attack
   hit or go 3 seconds without a kill.
 - Credits come from kills, objectives and finishing without damage.
 - Missions award 1 to 3 stars.
+- Credits, stars, upgrades and unlocked aircraft last for one session. They are kept
+  in memory, so reloading the page starts a new career.
 
 ## Game states
 

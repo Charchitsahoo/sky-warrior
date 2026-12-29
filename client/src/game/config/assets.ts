@@ -1,20 +1,69 @@
 export const TextureKey = {
   Emblem: 'emblem',
+  Cirrus: 'cirrus',
+  MountainsFar: 'mountains-far',
+  MountainsNear: 'mountains-near',
+  CloudbankFar: 'cloudbank-far',
+  CloudbankNear: 'cloudbank-near',
+  Cloud1: 'cloud-1',
+  Cloud2: 'cloud-2',
+  Cloud3: 'cloud-3',
 } as const;
 
-export interface SvgAsset {
-  key: string;
-  /** Path inside `client/public`, without a leading slash. */
-  path: string;
-}
+/** `path` is inside `client/public`, without a leading slash. */
+export type Asset =
+  /**
+   * The `width` and `height` written inside the SVG file set the texture size. Do not
+   * pass a size to Phaser's loader instead: if a host answers a missing file with a
+   * web page, that code path throws and loading never finishes.
+   */
+  | { type: 'svg'; key: string; path: string }
+  | { type: 'image'; key: string; path: string }
+  | { type: 'json'; key: string; path: string };
 
 /**
- * Every SVG that must be loaded before the game can start.
- *
- * The `width` and `height` written inside the SVG file set the texture size. Do not
- * pass a size to Phaser's loader instead: if a host answers a missing file with a
- * web page, that code path throws and loading never finishes.
+ * `chase` is seen from behind with visible engines, `hero` from the side.
+ * Both are rendered by `tools/art-studio`.
  */
-export const SVG_ASSETS: readonly SvgAsset[] = [
-  { key: TextureKey.Emblem, path: 'assets/images/emblem.svg' },
+export type AircraftView = 'chase' | 'hero';
+const AIRCRAFT_FRAMES = 11;
+
+export const aircraftFrameKey = (view: AircraftView, frame: number): string =>
+  `kestrel-${view}-${frame}`;
+export const aircraftDataKey = (view: AircraftView): string => `kestrel-${view}`;
+
+const menuImage = (key: string): Asset => ({
+  type: 'image',
+  key,
+  path: `assets/menu/${key}.webp`,
+});
+
+/** All bank angles of one aircraft view, and the file that says where its engines are. */
+export function aircraftAssets(view: AircraftView): Asset[] {
+  const frames = Array.from({ length: AIRCRAFT_FRAMES }, (_, i) =>
+    menuImage(aircraftFrameKey(view, i)),
+  );
+  const key = aircraftDataKey(view);
+  return [{ type: 'json', key, path: `assets/menu/${key}.json` }, ...frames];
+}
+
+/** Needed by the engine test picture. */
+export const ENGINE_TEST_ASSETS: readonly Asset[] = [
+  { type: 'svg', key: TextureKey.Emblem, path: 'assets/images/emblem.svg' },
 ];
+
+/** Needed before the landing page can appear. */
+export const BACKDROP_ASSETS: readonly Asset[] = [
+  menuImage(TextureKey.Cirrus),
+  menuImage(TextureKey.MountainsFar),
+  menuImage(TextureKey.MountainsNear),
+  menuImage(TextureKey.CloudbankFar),
+  menuImage(TextureKey.CloudbankNear),
+  menuImage(TextureKey.Cloud1),
+  menuImage(TextureKey.Cloud2),
+  menuImage(TextureKey.Cloud3),
+  ...aircraftAssets('chase'),
+];
+
+/** Loaded quietly after the landing page is visible, ready for the main menu. */
+export const MENU_ASSETS: readonly Asset[] = aircraftAssets('hero');

@@ -1,0 +1,50 @@
+.play {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1.75rem 0.875rem 2.25rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  isolation: isolate;
+}
+
+/* The angled plate is a separate layer, so it does not cut off the focus outline. */
+.play::before,
+.play::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(1.1rem 0, 100% 0, calc(100% - 1.1rem) 100%, 0 100%);
+  content: '';
+}
+
+.play::before {
+  background: linear-gradient(var(--color-dawn-bright), var(--color-dawn));
+}
+
+.play::after {
+  background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 65%) 50%, transparent 65%)
+    no-repeat -30rem 0 / 14rem 100%;
+}
+
+.play:hover::after {
+  background-position-x: 30rem;
+  transition: background-position-x 700ms ease;
+}
+
+.play .icon {
+  width: 1.875rem;
+  height: 1.875rem;
+  stroke-width: 2.6;
+  transition: transform 260ms var(--ease-out);
+}
+
+.play:hover .icon {
+  transform: translateX(5px);
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@sky-warriors/art-studio",
+  "private": true,
+  "type": "module",
+  "description": "Development tool that renders the game's original artwork. Not part of the game.",
+  "scripts": {
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  }
+}

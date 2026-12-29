@@ -1,13 +1,18 @@
 /* Design tokens. Canvas colours live in game/config/constants.ts. */
 :root {
-  --color-ink: #0d1b2a;
-  --color-sky-high: #1b4469;
-  --color-sky-low: #6fa3c0;
-  --color-dawn: #f4a968;
-  --color-paper: #f3ede2;
-  --color-muted: #a9bccb;
+  --color-ink: #0a1a30;
+  --color-ink-rgb: 10 26 48;
+  --color-sky-high: #12427f;
+  --color-sky-low: #5ca4dc;
+  --color-dawn: #ff9b4a;
+  --color-dawn-bright: #ffb574;
+  --color-paper: #f5f9fd;
+  --color-muted: #b3cbe2;
+  --color-line: rgb(186 216 243 / 32%);
 
-  --font-ui: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Saira Extra Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
+  --font-ui: 'B612', 'Segoe UI', system-ui, sans-serif;
 
-  --transition-screen: 450ms ease;
+  --transition-screen: 700ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }

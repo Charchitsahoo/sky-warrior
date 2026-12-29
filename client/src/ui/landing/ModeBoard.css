@@ -1,0 +1,111 @@
+.board {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.board thead th {
+  padding: 0 1.5rem 0.75rem 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.board tbody tr {
+  border-top: 1px solid var(--color-line);
+}
+
+.board tbody tr:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.board tbody th,
+.board td {
+  padding: 1.5rem 1.5rem 1.5rem 0;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.board tbody th {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.board .icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-sky-low);
+  stroke-width: 1.4;
+}
+
+.board strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.board small {
+  display: block;
+  max-width: 34rem;
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.board td {
+  white-space: nowrap;
+}
+
+.board__status {
+  color: var(--color-dawn-bright);
+}
+
+@media (max-width: 56rem) {
+  .board thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .board,
+  .board tbody,
+  .board tr {
+    display: block;
+  }
+
+  .board tbody tr {
+    padding: 1.5rem 0;
+  }
+
+  .board tbody th,
+  .board td {
+    padding: 0;
+    white-space: normal;
+  }
+
+  .board tbody th {
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .board td {
+    display: flex;
+    gap: 1rem;
+    padding: 0.2rem 0 0.2rem 3.75rem;
+  }
+
+  .board td::before {
+    width: 4rem;
+    color: var(--color-muted);
+    content: attr(data-label);
+  }
+}

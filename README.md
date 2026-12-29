@@ -3,8 +3,8 @@
 A 2D side-scrolling air combat game for the browser, built with React, TypeScript
 and Phaser 3.
 
-**Status:** Phase 1 of 13 (project setup). The engine starts and draws a test
-picture. There is no menu or gameplay yet. See the [roadmap](docs/ROADMAP.md).
+**Status:** Phase 2 of 13 (landing page and main menu). You can explore the landing
+page, the animated menu and the settings. There is no gameplay yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -28,6 +28,22 @@ Run these in the project's main folder.
 | `npm run build` | Creates the production build in `client/dist` |
 | `npm run preview` | Serves the production build at http://localhost:4173 |
 | `npm run test` | Runs the automated tests |
+
+## Controls
+
+| Key | In the main menu |
+| --- | --- |
+| Arrow up / down, or W / S | Choose an entry |
+| Enter | Open it |
+| Esc | Go back |
+
+Nothing is saved: settings return to their defaults when you reload the page. This
+project has [no database](docs/ARCHITECTURE.md#no-database-ever) by design.
+
+## Changing the artwork
+
+The aircraft, clouds and mountains are rendered by a small tool that is not part of
+the game. You only need it to change the pictures. See [Assets](docs/ASSETS.md).
 
 ## Documentation
 

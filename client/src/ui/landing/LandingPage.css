@@ -1,0 +1,239 @@
+.landing-frame {
+  position: absolute;
+  inset: 0;
+}
+
+.landing {
+  height: 100%;
+  overflow: hidden auto;
+  scroll-behavior: smooth;
+  scrollbar-color: rgb(245 249 253 / 45%) transparent;
+}
+
+:root[data-motion='reduced'] .landing {
+  scroll-behavior: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.hero {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 34rem;
+}
+
+.hero__brief {
+  position: absolute;
+  right: clamp(4rem, 9vw, 11rem);
+  bottom: clamp(3rem, 11vh, 8rem);
+  display: grid;
+  justify-items: start;
+  width: min(27rem, 31vw);
+  gap: 1.75rem;
+}
+
+.hero__subtitle {
+  margin: 0;
+  font-size: clamp(1rem, 1.25vw, 1.25rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+  text-shadow: 0 1px 14px rgb(var(--color-ink-rgb) / 75%);
+}
+
+/* A soft shadow in the sky, so the text stays readable when clouds pass behind it. */
+.hero__brief::before {
+  position: absolute;
+  inset: -7rem -12rem -9rem -8rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(var(--color-ink-rgb) / 82%), rgb(var(--color-ink-rgb) / 58%) 45%, transparent);
+  content: '';
+}
+
+.scroll-cue {
+  position: absolute;
+  bottom: 1.5rem;
+  left: clamp(1rem, 3vw, 3rem);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Fades as soon as the visitor starts to scroll. The link itself is animated by Motion. */
+.scroll-cue__text,
+.scroll-cue svg {
+  opacity: calc(1 - var(--pages, 0) * 5);
+}
+
+.scroll-cue svg {
+  width: 1.125rem;
+  height: 1.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.scroll-cue path {
+  animation: descend 1.8s ease-in-out infinite;
+}
+
+.scroll-cue path:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.scroll-cue path:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes descend {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(-2px);
+  }
+
+  45% {
+    opacity: 1;
+    transform: translateY(1px);
+  }
+}
+
+:root[data-motion='reduced'] .scroll-cue path {
+  animation: none;
+}
+
+.section {
+  position: relative;
+  padding: clamp(6rem, 16vh, 10rem) clamp(1.25rem, 9vw, 11rem);
+}
+
+/* Night falls behind the text. The sky stays visible, but never competes with it. */
+.section::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--color-ink-rgb) / 58%);
+  content: '';
+}
+
+.section:first-of-type::before,
+.hero + .section::before {
+  background: linear-gradient(transparent, rgb(var(--color-ink-rgb) / 58%) 30%);
+}
+
+.section h2 {
+  max-width: 18ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 6vw, 5.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+
+.section__note {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
+  color: var(--color-muted);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.about {
+  display: grid;
+  align-items: start;
+  margin-top: 3rem;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.about p {
+  margin: 0 0 1.25rem;
+  color: var(--color-muted);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.about .about__lead {
+  color: var(--color-paper);
+  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
+  line-height: 1.5;
+}
+
+.board {
+  margin-top: 3rem;
+}
+
+.landing__finale {
+  margin-top: 4rem;
+}
+
+.landing__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 1.75rem clamp(1.25rem, 9vw, 11rem);
+  background: rgb(var(--color-ink-rgb) / 88%);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  gap: 0.5rem 2rem;
+}
+
+@media (max-width: 62rem) and (min-aspect-ratio: 95 / 100) {
+  .hero__brief {
+    right: 2rem;
+    width: 38vw;
+  }
+}
+
+/* Phones held sideways. */
+@media (max-height: 30rem) and (min-aspect-ratio: 95 / 100) {
+  .hero {
+    min-height: 18rem;
+  }
+
+  .hero__brief {
+    bottom: 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .hero__subtitle {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .hero .play {
+    padding: 0.625rem 1.25rem 0.625rem 1.75rem;
+    font-size: 1.625rem;
+  }
+
+  .hero .scroll-cue__text {
+    display: none;
+  }
+}
+
+@media (max-aspect-ratio: 95 / 100) {
+  .hero__brief {
+    right: auto;
+    bottom: 5.5rem;
+    left: clamp(1.25rem, 6vw, 4rem);
+    width: min(30rem, 86vw);
+    gap: 1.25rem;
+  }
+
+  .hero__brief::before {
+    inset: -5rem -10rem -6rem;
+  }
+}

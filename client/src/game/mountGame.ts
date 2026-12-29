@@ -2,6 +2,7 @@ import type { createGame as CreateGame } from './createGame';
 import type { GameError } from './events/gameError';
 import { toGameError } from './events/gameError';
 import { GameEventBus } from './events/GameEventBus';
+import type { GameProfile } from './gameProfile';
 
 export type GameStatus =
   /** `progress` is null while the engine itself is downloading. */
@@ -18,6 +19,7 @@ export type GameStatus =
 export function mountGame(
   container: HTMLElement,
   onStatus: (status: GameStatus) => void,
+  profile: GameProfile,
 ): () => void {
   const bus = new GameEventBus();
   let game: { destroy(removeCanvas: boolean): void } | null = null;
@@ -49,7 +51,7 @@ export function mountGame(
     if (finished) return;
 
     try {
-      game = createGame(container, bus);
+      game = createGame(container, bus, profile);
     } catch (cause) {
       fail(toGameError('engine-start', cause));
     }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act, StrictMode } from 'react';
 import type { Root } from 'react-dom/client';
 import { createRoot } from 'react-dom/client';

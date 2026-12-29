@@ -6,8 +6,7 @@
 | --- | --- | --- |
 | UI | Menus, hangar, settings, results, loading and error screens | React + CSS |
 | Game | Everything that moves: aircraft, bullets, effects, collisions | Phaser 3 |
-| Server (Phase 10) | Rooms, match rules, accounts, leaderboards | Express + Socket.IO |
-| Database (Phase 12) | Profiles, stats, scores | MongoDB Atlas |
+| Server (Phase 10) | Multiplayer rooms and match rules, held in memory | Node.js + Socket.IO |
 
 React never draws gameplay and Phaser never draws menus. React re-renders are far
 too slow for 60 updates per second, and Phaser has no layout or accessibility
@@ -22,10 +21,25 @@ flowchart LR
     BUS -- status, score, health --> UI
     BUS <--> GAME[Phaser scenes]
   end
-  GAME <-- Socket.IO, Phase 10 --> SERVER[Node server]
-  UI <-- HTTPS, Phase 12 --> SERVER
-  SERVER <--> DB[(MongoDB Atlas)]
+  GAME <-- Socket.IO, Phase 10 --> SERVER[Node server, rooms in memory]
 ```
+
+## No database, ever
+
+This is a fixed rule for every phase. The project uses no SQL or NoSQL database, no
+external database service and no cloud storage, and no package that needs one.
+
+| Data | Where it lives | Lost when |
+| --- | --- | --- |
+| Settings, scores, credits, upgrades, unlocked aircraft | React state and game state in the browser tab | The page is reloaded or closed |
+| Multiplayer rooms, players, match scores | Plain objects and `Map`s in the Node.js process | The match ends or the server restarts |
+
+Losing this data is accepted. It also means:
+
+- No accounts, logins or passwords, and no feature that depends on them. A player
+  in a room is only a call sign and a socket connection.
+- No `localStorage`, cookies or IndexedDB either. Data stays in memory.
+- Leaderboards show the current session or the current room, never a global list.
 
 ## Folder structure
 
@@ -42,20 +56,30 @@ client/                      Frontend, deployed to Vercel
       PhaserGame.tsx         The only bridge component between React and Phaser
       createGame.ts          Builds the Phaser game from config
       mountGame.ts           Starts and stops the game, reports its status
+      gameProfile.ts         Which game to start: menu background or 16:9 world
       SkyWarriorsGame.ts     Phaser.Game subclass with crash reporting
-      fitCanvas.ts           Refits the canvas when its container changes size
+      fitCanvas.ts           16:9 canvas for gameplay, refitted on size changes
+      fillCanvas.ts          Full-window canvas for the menu background
+      backdrop/              Sky, clouds, headline and aircraft behind the menus
       config/                Constants and balance values, no logic
       events/                Typed event bus
-      scenes/                Boot, Preload, then gameplay scenes
+      scenes/                Boot, Preload, Sky (menus), Standby (engine test)
       entities/              Phase 3+: Player, Enemy, Boss
       systems/               Phase 4+: Weapons, spawning, scoring
       effects/               Phase 4+: Explosions, trails, weather
+    navigation/              Addresses such as #/menu/settings
+    settings/                Settings in React state, shared through a context
+    audio/                   Menu sounds, made in code
     ui/
       components/            Reusable UI pieces
+      icons/                 Original line icons
+      landing/               Landing page sections
+      menu/                  Main menu, panels, settings
       screens/               Full screens
     styles/                  Global CSS and design tokens
 server/                      Phase 10: backend, deployed to Render
 shared/                      Phase 10: message types used by both sides
+tools/art-studio/            Renders the aircraft and sky pictures, not shipped
 docs/                        These documents
 ```
 
@@ -66,8 +90,12 @@ sets up everything, and `shared/` can later be imported by both sides.
 
 `Boot` (instant) -> `Preload` (loads assets, reports progress) -> next scene.
 
-In Phase 1 the next scene is `Standby`, which only proves that rendering works.
-Phase 3 replaces it with the gameplay scene.
+There are two profiles, chosen in `gameProfile.ts`:
+
+- **Backdrop:** `Preload` -> `Sky`. A full-window picture behind the landing page and
+  menus. It has no input and no gameplay.
+- **Engine test:** `Preload` -> `Standby`. The Phase 1 test picture in the fixed 16:9
+  world, reachable from the settings. Phase 3 replaces it with the gameplay scene.
 
 ## Key decisions
 
@@ -85,6 +113,24 @@ centres it. The spare space is filled with a matching dark background.
 Trade-off: on a large monitor the canvas is upscaled and slightly softer. Menus
 and HUD text are HTML, so they stay sharp. Phase 9 measures performance and can
 add a higher render resolution as a quality setting.
+
+### One background for landing page and menu
+Both screens share a single Phaser game, so the aircraft can fly from one to the
+other without a loading screen. React tells it what to show through
+`BackdropControls`, a small object that the scene reads every frame. Scrolling and
+pointer movement therefore never re-render React.
+
+The headline is drawn by Phaser between the sky and the aircraft, which lets the
+aircraft fly in front of the letters. The page holds the same words for screen readers.
+
+### Pre-rendered aircraft
+The aircraft is an original 3D model, rendered to 11 pictures per view at different
+bank angles. The game blends between them. It looks solid and lit, and costs no more
+to draw than a flat sprite.
+
+### Addresses without a router
+Screens use the part of the address after `#`. The back button, reload and direct
+links work with about 40 lines of code and no server rules.
 
 ### Phaser loads after the page
 Phaser is by far the largest file in the project. It is loaded on demand, so the
@@ -112,6 +158,7 @@ Found while testing Phase 1. Keep these fixes unless Phaser is replaced.
 | Canvas keeps its old size when a window turns from wide to tall | `fitCanvas.ts` measures the container, then refreshes |
 | Loading hangs at 100% if a missing SVG is answered with a web page | SVGs are loaded without a size option; see `config/assets.ts` |
 | An error in a scene freezes the picture | `SkyWarriorsGame.ts` catches it and shows the error screen |
+| `TileSprite.texture` reports the size of an internal canvas, not of the picture | `SkyLayers.ts` keeps the picture height itself |
 | The default build shares helper code with our app file, which breaks caching | `vite.config.ts` points to Phaser's ES module build |
 
 Phaser is imported as `import * as Phaser from 'phaser'`, because the ES module build
@@ -135,7 +182,10 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 - 60 FPS in normal play, never below 45 FPS in a boss fight.
 - At most 150 draw calls and 400 live particles.
 - Textures no larger than 2048 x 2048, packed into atlases from Phase 4.
-- First download under 1 MB compressed, not counting music.
+- First download under 2.5 MB, not counting music. Phase 2 uses about 2.1 MB, of which
+  1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page appears.
+- The menu background draws at most 2.3 million pixels per frame. Measured on the
+  reference machine at 1800 x 1013: about 8 ms per frame, with 16.7 ms available.
 
 ## Dependencies
 
@@ -143,6 +193,8 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 | --- | --- |
 | `react`, `react-dom` | UI |
 | `phaser` | Game engine |
+| `motion` | Interface animation (the current name of Framer Motion) |
+| `@fontsource/b612`, `@fontsource/saira-extra-condensed` | Fonts, served from our own site |
 | `vite`, `@vitejs/plugin-react` | Development server and builds |
 | `typescript` | Held at 6.0; `typescript-eslint` does not support 7 yet |
 | `eslint` and plugins | Catches mistakes, including React hook errors |
@@ -159,8 +211,7 @@ Phase 10 and Phase 13.
 | Service | Limits that matter | What we do about it |
 | --- | --- | --- |
 | [Vercel Hobby](https://vercel.com/docs/plans/hobby) | Personal, non-commercial use only. 100 GB transfer and 1,000,000 CDN requests per month | Compressed assets, long cache times |
-| [Render Free](https://render.com/docs/free) | Sleeps after 15 minutes without traffic, takes about 1 minute to wake. 750 hours per month. 0.1 CPU, 512 MB RAM. May restart at any time | "Waking server" screen, reconnect logic, nothing important kept only in memory |
-| [Atlas Free](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) | 0.5 GB storage, 100 operations per second, 500 connections. Pauses after 30 days without connections | Save once per match instead of continuously, small connection pool |
+| [Render Free](https://render.com/docs/free) | Sleeps after 15 minutes without traffic, takes about 1 minute to wake. 750 hours per month. 0.1 CPU, 512 MB RAM. May restart at any time | "Waking server" screen, reconnect logic, rooms live in memory, so a restart ends running matches and players see a clear message |
 
 Two warnings:
 
@@ -174,4 +225,4 @@ Two warnings:
 - Only variables starting with `VITE_` reach the browser, and everything there is
   public. Secrets live only on the server.
 - `.env` files are ignored by Git. `.env.example` files are added in the phase that
-  introduces the first variable. Phase 1 has none.
+  introduces the first variable. There are none yet.

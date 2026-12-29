@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+import { buildAircraft } from './aircraft.js';
+import { renderSky, SKY_ART } from './sky.js';
+
+const rad = THREE.MathUtils.degToRad;
+const stage = document.getElementById('stage');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+stage.append(renderer.domElement);
+
+const SUN = new THREE.Vector3(0.35, 0.82, -0.42).normalize();
+
+/** A simple sky for reflections: blue above, bright clouds below, one hot sun. */
+function skyEnvironment() {
+  const scene = new THREE.Scene();
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { sun: { value: SUN } },
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `
+      varying vec3 d; uniform vec3 sun;
+      void main(){
+        vec3 v = normalize(d);
+        vec3 up = mix(vec3(0.62,0.8,0.95), vec3(0.06,0.19,0.46), pow(clamp(v.y,0.0,1.0),0.55));
+        vec3 down = mix(vec3(0.78,0.85,0.92), vec3(0.42,0.52,0.64), clamp(-v.y*1.3,0.0,1.0));
+        vec3 c = v.y > 0.0 ? up : down;
+        c = mix(c, vec3(1.0,0.97,0.92), smoothstep(0.10,0.0,abs(v.y)) * 0.6);
+        float s = max(dot(v,sun),0.0);
+        c += vec3(1.0,0.82,0.58) * (pow(s,900.0)*30.0 + pow(s,24.0)*0.7);
+        gl_FragColor = vec4(c,1.0);
+      }`,
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), material));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(scene, 0.01);
+  return target.texture;
+}
+
+const scene = new THREE.Scene();
+scene.environment = skyEnvironment();
+scene.environmentIntensity = 0.78;
+const key = new THREE.DirectionalLight('#ffe9c8', 3.1);
+key.position.copy(SUN).multiplyScalar(30);
+key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 60 });
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.025;
+key.shadow.radius = 2.5;
+scene.add(key);
+const rim = new THREE.DirectionalLight('#ffb877', 1.5);
+rim.position.set(20, 5, -14);
+scene.add(rim);
+
+const jet = buildAircraft();
+// roll > yaw > pitch order, so banking always happens around the fuselage.
+const attitude = new THREE.Group();
+attitude.add(jet);
+scene.add(attitude);
+
+/** Named viewpoints. `heading` turns the nose towards (+) or away from (-) us. */
+export const VIEWS = {
+  hero: { heading: 30, elevation: 14, pitch: 5, roll: 20, distance: 34, fov: 24, width: 1400, height: 760 },
+  chase: { heading: -40, elevation: 14, pitch: 9, roll: 17, distance: 34, fov: 24, width: 1400, height: 760 },
+  side: { heading: 0, elevation: 6, pitch: 0, roll: 0, distance: 44, fov: 24, width: 1400, height: 560 },
+};
+
+const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
+
+export function renderView(name, rollOffset = 0, scale = 1, overrides = {}) {
+  const v = { ...VIEWS[name], ...overrides };
+  const quality = 2;
+  renderer.setSize(v.width * quality * scale, v.height * quality * scale, false);
+  camera.fov = v.fov;
+  camera.aspect = v.width / v.height;
+  const e = rad(v.elevation);
+  camera.position.set(0, Math.sin(e) * v.distance, Math.cos(e) * v.distance);
+  camera.lookAt(0, v.lookY ?? 0, 0);
+  camera.updateProjectionMatrix();
+  attitude.rotation.set(0, 0, 0);
+  attitude.rotation.order = 'YZX';
+  // Heading positive: nose swings towards the camera (+z).
+  attitude.rotation.set(rad(v.roll + rollOffset), rad(-v.heading), rad(v.pitch));
+  attitude.updateMatrixWorld(true);
+  if (v.focus) camera.lookAt(new THREE.Vector3(...v.focus).applyMatrix4(jet.matrixWorld));
+  camera.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+
+  const out = document.createElement('canvas');
+  out.width = Math.round(v.width * scale);
+  out.height = Math.round(v.height * scale);
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+  const anchors = {};
+  for (const [key, point] of Object.entries(jet.userData.anchors)) {
+    const p = point.clone().applyMatrix4(jet.matrixWorld).project(camera);
+    anchors[key] = [Math.round((p.x * 0.5 + 0.5) * out.width), Math.round((0.5 - p.y * 0.5) * out.height)];
+  }
+  return { canvas: out, anchors };
+}
+
+/** Renders one viewpoint at several bank angles, cropped to the same box, and saves it. */
+export async function exportAircraft(name, { rolls, width, quality = 0.84, margin = 10 }) {
+  const shots = rolls.map((roll) => renderView(name, roll, 1.25));
+  let box = [Infinity, Infinity, 0, 0];
+  for (const { canvas } of shots) {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        if (data[(y * canvas.width + x) * 4 + 3] > 6) {
+          box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
+        }
+      }
+    }
+  }
+  const [x0, y0] = [box[0] - margin, box[1] - margin];
+  const [w, h] = [box[2] + margin - x0, box[3] + margin - y0];
+  const k = width / w;
+  const height = Math.round(h * k);
+  let bytes = 0;
+  const frames = [];
+  for (let i = 0; i < shots.length; i++) {
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = height;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(shots[i].canvas, x0, y0, w, h, 0, 0, width, height);
+    const anchors = {};
+    for (const [key, [x, y]] of Object.entries(shots[i].anchors)) {
+      // Stored as fractions of the image, so the game can draw it at any size.
+      anchors[key] = [Number((((x - x0) * k) / width).toFixed(4)), Number((((y - y0) * k) / height).toFixed(4))];
+    }
+    frames.push({ roll: rolls[i], anchors });
+    bytes += await save(`kestrel-${name}-${i}.webp`, out, quality);
+  }
+  await fetch(`/save?name=kestrel-${name}.json`, { method: 'POST', body: JSON.stringify({ width, height, frames }) });
+  return { width, height, kilobytes: Math.round(bytes / 1024) };
+}
+
+async function save(name, canvas, quality) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+  const response = await fetch(`/save?name=${name}`, { method: 'POST', body: blob });
+  if (!response.ok) throw new Error(`Could not save ${name}`);
+  return blob.size;
+}
+
+/** Shows quick previews of the sky pieces, or saves them at full size. */
+async function sky(names, { scale = 1, quality = 0, override } = {}) {
+  document.querySelectorAll('.shot').forEach((n) => n.remove());
+  const report = {};
+  for (const name of names) {
+    const started = performance.now();
+    const canvas = await renderSky(name, scale, override);
+    const seconds = Math.round((performance.now() - started) / 100) / 10;
+    report[name] = quality ? `${Math.round((await save(`${name}.webp`, canvas, quality)) / 1024)} KB, ${seconds}s` : `${seconds}s`;
+    canvas.className = 'shot';
+    canvas.style.display = 'inline-block';
+    document.body.append(canvas);
+  }
+  return report;
+}
+
+function show(list) {
+  renderer.domElement.style.display = 'none';
+  document.querySelectorAll('.shot').forEach((n) => n.remove());
+  for (const [name, roll, overrides] of list) {
+    const { canvas } = renderView(name, roll, 1, overrides);
+    canvas.className = 'shot';
+    canvas.style.width = `${100 / Math.min(list.length, 2)}vw`;
+    canvas.style.display = 'inline-block';
+    document.body.append(canvas);
+  }
+}
+window.studio = { sky, SKY_ART, show, renderView, exportAircraft, VIEWS, scene, key, renderer, jet };
+if (!location.hash) show([['chase', 0]]);
+renderer.domElement.style.display = 'none';
