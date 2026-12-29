@@ -1,0 +1,38 @@
+# Roadmap
+
+One phase at a time. The next phase starts only after approval.
+
+| Phase | Content | Status |
+| --- | --- | --- |
+| 0 | Planning and architecture | Done |
+| 1 | Project setup | Done, waiting for approval |
+| 2 | Landing page and main menu | Not started |
+| 3 | Core aircraft gameplay | Not started |
+| 4 | Weapons and combat | Not started |
+| 5 | Environments and visual effects | Not started |
+| 6 | Enemies, bosses and difficulty | Not started |
+| 7 | Missions and progression | Not started |
+| 8 | Hangar and customization | Not started |
+| 9 | Audio and polish | Not started |
+| 10 | Multiplayer foundation | Not started |
+| 11 | Multiplayer battles | Not started |
+| 12 | Accounts and leaderboards | Not started |
+| 13 | Testing and deployment | Not started |
+
+## A phase is done when
+
+- `npm run check` passes (types, lint, tests, production build).
+- The game was run in a browser with no console errors.
+- Earlier phases still work.
+- Docs match the code.
+- Git commands and manual test steps were provided.
+
+## Risks
+
+| Risk | Phase | Plan |
+| --- | --- | --- |
+| Artwork looks flat | 2, 5, 8 | Layered SVG aircraft, lighting and particles; judge on screen early |
+| Too many effects for an ordinary laptop | 5 | Performance budget, plus a quality setting |
+| Multiplayer lag on a free server | 10, 11 | Small rooms, 20 Hz tick, client prediction, test early with fake lag |
+| Players leave while the server wakes up | 10 | Contact the server when the multiplayer screen opens and show progress |
+| Free-tier rules change | 10, 13 | Check the limits again before using each service |
