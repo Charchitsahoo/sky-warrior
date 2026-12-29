@@ -1,0 +1,10 @@
+/* Phaser measures this element to decide how large the canvas may be. */
+.phaser-game {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.phaser-game canvas {
+  display: block;
+}

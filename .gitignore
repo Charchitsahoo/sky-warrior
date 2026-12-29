@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output and caches
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Editor, OS and local tool files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/
+.vercel/
+.DS_Store
+Thumbs.db
+desktop.ini

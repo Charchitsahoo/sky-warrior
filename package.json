@@ -1,0 +1,22 @@
+{
+  "name": "sky-warriors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sky Warriors - a 2D side-scrolling air combat game.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "preview": "npm run preview -w client",
+    "typecheck": "npm run typecheck -w client",
+    "lint": "npm run lint -w client",
+    "test": "npm run test -w client",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+  }
+}

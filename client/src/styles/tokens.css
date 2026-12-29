@@ -1,0 +1,13 @@
+/* Design tokens. Canvas colours live in game/config/constants.ts. */
+:root {
+  --color-ink: #0d1b2a;
+  --color-sky-high: #1b4469;
+  --color-sky-low: #6fa3c0;
+  --color-dawn: #f4a968;
+  --color-paper: #f3ede2;
+  --color-muted: #a9bccb;
+
+  --font-ui: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+
+  --transition-screen: 450ms ease;
+}

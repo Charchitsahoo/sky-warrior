@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b4469"/>
+      <stop offset="0.62" stop-color="#6fa3c0"/>
+      <stop offset="1" stop-color="#f4a968"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3ede2" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#f3ede2" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="160" cy="160" r="134"/></clipPath>
+  </defs>
+  <circle cx="160" cy="160" r="154" fill="#0d1b2a"/>
+  <circle cx="160" cy="160" r="134" fill="url(#sky)"/>
+  <g clip-path="url(#disc)">
+    <path d="M10 262 L74 214 L112 238 L166 198 L214 236 L252 212 L320 258 V320 H10 Z" fill="#1f4e79" opacity="0.55"/>
+    <path d="M10 286 L88 246 L140 268 L206 236 L320 288 V320 H10 Z" fill="#0d1b2a" opacity="0.75"/>
+    <g transform="rotate(48 160 160)">
+      <path d="M150 246 H170 L176 372 H144 Z" fill="url(#trail)"/>
+    </g>
+  </g>
+  <circle cx="160" cy="160" r="140" fill="none" stroke="#f3ede2" stroke-width="6"/>
+  <g transform="rotate(48 160 160)">
+    <path d="M160 44 L149 112 L70 194 V212 L145 197 L141 222 L112 246 V258 L153 249 L160 256 Z" fill="#f3ede2"/>
+    <path d="M160 44 L171 112 L250 194 V212 L175 197 L179 222 L208 246 V258 L167 249 L160 256 Z" fill="#b9c7cf"/>
+    <path d="M160 92 C166 104 167 122 160 138 C153 122 154 104 160 92 Z" fill="#0d1b2a"/>
+    <path d="M94 184 L108 169 V198 L94 201 Z M226 184 L212 169 V198 L226 201 Z" fill="#d9573f"/>
+  </g>
+</svg>
