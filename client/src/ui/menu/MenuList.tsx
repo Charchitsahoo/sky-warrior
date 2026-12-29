@@ -6,7 +6,7 @@ import type { MenuItemId } from '../../navigation/routes';
 import { links } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { MenuIcon } from '../icons/icons';
-import { MENU_ITEMS } from './menuItems';
+import { MENU_ITEMS, UPCOMING } from './menuItems';
 
 const list: Variants = {
   hidden: {},
@@ -26,7 +26,7 @@ interface MenuListProps {
   onActivate: (id: MenuItemId) => void;
 }
 
-/** The five entries. Pointer, keyboard focus and arrow keys all move one highlight. */
+/** The entries. Pointer, keyboard focus and arrow keys all move one highlight. */
 export function MenuList({ active, onActivate }: MenuListProps) {
   const { sounds } = usePreferences();
   const itemRefs = useRef(new Map<MenuItemId, HTMLAnchorElement>());
@@ -87,15 +87,18 @@ export function MenuList({ active, onActivate }: MenuListProps) {
                   itemRefs.current.delete(id);
                 };
               }}
-              href={links.panel(id)}
+              href={id === 'flight' ? links.play : links.panel(id)}
               className={id === active ? 'is-active' : undefined}
               onPointerEnter={() => focusItem(id)}
               onFocus={() => activate(id)}
-              onClick={() => sounds.select()}
+              onClick={() => {
+                sounds.select();
+                if (id === 'flight') sounds.boost();
+              }}
             >
               <MenuIcon id={id} />
               <span className="menu-list__label">{label}</span>
-              {id !== 'settings' && <span className="menu-list__tag">Coming soon</span>}
+              {id in UPCOMING && <span className="menu-list__tag">Coming soon</span>}
             </a>
           </m.li>
         ))}

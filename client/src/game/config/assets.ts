@@ -22,11 +22,12 @@ export type Asset =
   | { type: 'json'; key: string; path: string };
 
 /**
- * `chase` is seen from behind with visible engines, `hero` from the side.
- * Both are rendered by `tools/art-studio`.
+ * `chase` is seen from behind with visible engines, `hero` from the side, both for
+ * the menus. `flight` is the one you play with, and can bank much further.
+ * All are rendered by `tools/art-studio`.
  */
-export type AircraftView = 'chase' | 'hero';
-const AIRCRAFT_FRAMES = 11;
+export type AircraftView = 'chase' | 'hero' | 'flight';
+const AIRCRAFT_FRAMES: Record<AircraftView, number> = { chase: 11, hero: 11, flight: 21 };
 
 export const aircraftFrameKey = (view: AircraftView, frame: number): string =>
   `kestrel-${view}-${frame}`;
@@ -40,7 +41,7 @@ const menuImage = (key: string): Asset => ({
 
 /** All bank angles of one aircraft view, and the file that says where its engines are. */
 export function aircraftAssets(view: AircraftView): Asset[] {
-  const frames = Array.from({ length: AIRCRAFT_FRAMES }, (_, i) =>
+  const frames = Array.from({ length: AIRCRAFT_FRAMES[view] }, (_, i) =>
     menuImage(aircraftFrameKey(view, i)),
   );
   const key = aircraftDataKey(view);
@@ -52,8 +53,8 @@ export const ENGINE_TEST_ASSETS: readonly Asset[] = [
   { type: 'svg', key: TextureKey.Emblem, path: 'assets/images/emblem.svg' },
 ];
 
-/** Needed before the landing page can appear. */
-export const BACKDROP_ASSETS: readonly Asset[] = [
+/** Clouds and mountains, shared by the menus and the game. */
+const SKY_ASSETS: readonly Asset[] = [
   menuImage(TextureKey.Cirrus),
   menuImage(TextureKey.MountainsFar),
   menuImage(TextureKey.MountainsNear),
@@ -62,8 +63,13 @@ export const BACKDROP_ASSETS: readonly Asset[] = [
   menuImage(TextureKey.Cloud1),
   menuImage(TextureKey.Cloud2),
   menuImage(TextureKey.Cloud3),
-  ...aircraftAssets('chase'),
 ];
+
+/** Needed before the landing page can appear. */
+export const BACKDROP_ASSETS: readonly Asset[] = [...SKY_ASSETS, ...aircraftAssets('chase')];
 
 /** Loaded quietly after the landing page is visible, ready for the main menu. */
 export const MENU_ASSETS: readonly Asset[] = aircraftAssets('hero');
+
+/** Needed before a flight can start. */
+export const FLIGHT_ASSETS: readonly Asset[] = [...SKY_ASSETS, ...aircraftAssets('flight')];

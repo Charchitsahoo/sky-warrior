@@ -1,6 +1,7 @@
 /** What the animated background shows. Each menu entry has its own sky and pose. */
 export type BackdropView =
   | 'landing'
+  | 'flight'
   | 'campaign'
   | 'endless'
   | 'hangar'

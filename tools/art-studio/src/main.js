@@ -67,7 +67,8 @@ scene.add(attitude);
 export const VIEWS = {
   hero: { heading: 30, elevation: 14, pitch: 5, roll: 20, distance: 34, fov: 24, width: 1400, height: 760 },
   chase: { heading: -40, elevation: 14, pitch: 9, roll: 17, distance: 34, fov: 24, width: 1400, height: 760 },
-  side: { heading: 0, elevation: 6, pitch: 0, roll: 0, distance: 44, fov: 24, width: 1400, height: 560 },
+  // Used while playing. Climbing banks away and shows the belly, diving shows the wings.
+  flight: { heading: 14, elevation: 13, pitch: 0, roll: 12, distance: 40, fov: 24, width: 1400, height: 620 },
 };
 
 const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);

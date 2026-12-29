@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import type { BackdropControls } from './backdrop/BackdropControls';
+import type { BackdropQuality } from './backdrop/BackdropControls';
 
 /** Game event that asks for a new canvas size, for example after a quality change. */
 export const REFIT_CANVAS = 'refit-canvas';
@@ -11,13 +11,17 @@ const MAX_PIXEL_RATIO = 1.5;
 /**
  * Makes the canvas cover all of `parent` and draws it as sharp as the budget allows.
  *
- * Menus use this. Gameplay uses `fitCanvas`, where the world has a fixed size.
+ * `preferences` is read again on every change, so its quality may change at any time.
  */
-export function fillCanvas(game: Phaser.Game, parent: HTMLElement, controls: BackdropControls): void {
+export function fillCanvas(
+  game: Phaser.Game,
+  parent: HTMLElement,
+  preferences: { readonly quality: BackdropQuality },
+): void {
   const fill = (): void => {
     const { width, height } = parent.getBoundingClientRect();
     if (width < 1 || height < 1) return;
-    const budget = Math.sqrt(MAX_PIXELS[controls.quality] / (width * height));
+    const budget = Math.sqrt(MAX_PIXELS[preferences.quality] / (width * height));
     const ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO, budget);
     game.scale.resize(Math.round(width * ratio), Math.round(height * ratio));
     game.canvas.style.width = '100%';

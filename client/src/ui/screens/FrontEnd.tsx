@@ -4,7 +4,7 @@ import { BackdropControls } from '../../game/backdrop/BackdropControls';
 import type { GameProfile } from '../../game/gameProfile';
 import type { GameStatus } from '../../game/mountGame';
 import { PhaserGame } from '../../game/PhaserGame';
-import type { Route } from '../../navigation/routes';
+import type { FrontEndRoute } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { TopBar } from '../components/TopBar';
 import { LandingPage } from '../landing/LandingPage';
@@ -14,7 +14,7 @@ import { LoadingScreen } from './LoadingScreen';
 import './screens.css';
 
 interface FrontEndProps {
-  route: Exclude<Route, { screen: 'engine-test' }>;
+  route: FrontEndRoute;
 }
 
 /** Landing page and main menu, sharing one live background. */
@@ -32,7 +32,7 @@ export function FrontEnd({ route }: FrontEndProps) {
   useEffect(() => {
     // The menu picks its own view. Setting a first one here lets the aircraft leave
     // at once, while the landing page is still fading out.
-    controls.setView(view ?? 'campaign');
+    controls.setView(view ?? 'flight');
   }, [controls, view]);
 
   useEffect(() => {

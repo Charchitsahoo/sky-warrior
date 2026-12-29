@@ -1,0 +1,96 @@
+.pause {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 1rem clamp(1.25rem, 5vw, 6rem);
+  overflow: auto;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--color-ink-rgb) / 90%),
+    rgb(var(--color-ink-rgb) / 74%) 45%,
+    rgb(var(--color-ink-rgb) / 48%)
+  );
+  animation: pause-appear 180ms ease-out;
+}
+
+@keyframes pause-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.pause__dialog {
+  --row: clamp(2.75rem, 9vh, 4.5rem);
+
+  width: min(25rem, 100%);
+  margin: auto 0;
+  animation: pause-slide 420ms var(--ease-out);
+}
+
+@keyframes pause-slide {
+  from {
+    transform: translateX(-2.5rem);
+  }
+}
+
+.pause h2 {
+  margin: 0 0 clamp(0.5rem, 3vh, 1.75rem);
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 14vh, 7rem);
+  font-weight: 800;
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.pause__actions {
+  display: grid;
+}
+
+.pause__actions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--row);
+  padding: 0 1.25rem;
+  border: 0;
+  background: transparent;
+  color: #d3e2f1;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: calc(var(--row) * 0.62);
+  font-weight: 700;
+  line-height: 1;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+/* The same target frame as in the main menu. It replaces the focus outline. */
+.pause__actions button:focus {
+  --corner: linear-gradient(var(--color-dawn), var(--color-dawn));
+
+  outline: none;
+  background:
+    var(--corner) 0 0 / 1.125rem 2px,
+    var(--corner) 0 0 / 2px 1.125rem,
+    var(--corner) 100% 0 / 1.125rem 2px,
+    var(--corner) 100% 0 / 2px 1.125rem,
+    var(--corner) 0 100% / 1.125rem 2px,
+    var(--corner) 0 100% / 2px 1.125rem,
+    var(--corner) 100% 100% / 1.125rem 2px,
+    var(--corner) 100% 100% / 2px 1.125rem,
+    linear-gradient(90deg, rgb(92 164 220 / 38%), rgb(92 164 220 / 6%));
+  background-repeat: no-repeat;
+  color: #fff;
+}
+
+.pause__actions button[role='switch'] span {
+  color: var(--color-muted);
+}
+
+.pause__actions button[aria-checked='true'] span {
+  color: var(--color-dawn-bright);
+}
+
+:root[data-motion='reduced'] :is(.pause, .pause__dialog) {
+  animation: none;
+}

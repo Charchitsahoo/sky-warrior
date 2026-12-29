@@ -8,6 +8,7 @@ describe('parseRoute', () => {
     expect(parseRoute(links.menu)).toEqual({ screen: 'menu', panel: null });
     expect(parseRoute(links.panel('hangar'))).toEqual({ screen: 'menu', panel: 'hangar' });
     expect(parseRoute(links.panel('profile'))).toEqual({ screen: 'menu', panel: 'profile' });
+    expect(parseRoute(links.play)).toEqual({ screen: 'play' });
     expect(parseRoute(links.engineTest)).toEqual({ screen: 'engine-test' });
   });
 
@@ -15,5 +16,6 @@ describe('parseRoute', () => {
     expect(parseRoute('')).toEqual({ screen: 'landing', section: null });
     expect(parseRoute('#nonsense')).toEqual({ screen: 'landing', section: null });
     expect(parseRoute('#/menu/nonsense')).toEqual({ screen: 'menu', panel: null });
+    expect(parseRoute('#/menu/flight')).toEqual({ screen: 'menu', panel: null });
   });
 });

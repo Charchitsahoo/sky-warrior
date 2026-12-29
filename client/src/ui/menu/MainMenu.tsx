@@ -18,7 +18,7 @@ interface MainMenuProps {
 export function MainMenu({ controls, panel }: MainMenuProps) {
   const { sounds } = usePreferences();
   const [active, setActive] = useState<MenuItemId>(
-    panel && panel !== 'profile' ? panel : 'campaign',
+    panel && panel !== 'profile' ? panel : 'flight',
   );
   const shown = panel && panel !== 'profile' ? panel : active;
 

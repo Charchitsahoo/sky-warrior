@@ -19,14 +19,71 @@ interface Strip {
   color: (mood: Mood) => number;
 }
 
-interface Cloud {
-  image: Phaser.GameObjects.Image;
+/** One drifting cloud. Sizes are fractions of the screen height. */
+interface CloudPlan {
+  key: string;
+  /** Where it starts, as a fraction of the screen width. */
+  x: number;
   y: number;
   rise: number;
   width: number;
   speed: number;
   alpha: number;
+  /** How far above and below `y` it may return after leaving the screen. */
+  spread?: number;
 }
+
+interface Cloud {
+  plan: CloudPlan;
+  image: Phaser.GameObjects.Image;
+  y: number;
+  width: number;
+}
+
+export interface Scenery {
+  /** Enlarges the tiling strips. Larger ones take longer to repeat. */
+  scale: number;
+  clouds: readonly CloudPlan[];
+  /** Large, faint clouds between the viewer and the aircraft. */
+  foreground: readonly CloudPlan[];
+}
+
+const { Cloud1, Cloud2, Cloud3 } = TextureKey;
+
+/** A calm picture behind the menus. */
+export const MENU_SCENERY: Scenery = {
+  scale: 1,
+  clouds: [
+    { key: Cloud2, x: 0.12, y: 0.55, rise: 0.2, width: 0.42, speed: 0.016, alpha: 0.85 },
+    { key: Cloud3, x: 0.55, y: 0.6, rise: 0.2, width: 0.3, speed: 0.014, alpha: 0.8 },
+    { key: Cloud1, x: 0.95, y: 0.62, rise: 0.26, width: 0.66, speed: 0.026, alpha: 0.95 },
+    { key: Cloud3, x: 1.3, y: 0.7, rise: 0.3, width: 0.5, speed: 0.034, alpha: 0.95 },
+  ],
+  foreground: [
+    { key: Cloud1, x: 1.4, y: 1.02, rise: 0.5, width: 2.1, speed: 0.2, alpha: 0.5 },
+    { key: Cloud2, x: 3.1, y: 0.98, rise: 0.5, width: 1.7, speed: 0.26, alpha: 0.42 },
+  ],
+};
+
+/**
+ * The world to fly through. Every cloud returns at another height, size and moment,
+ * so the sky does not repeat even though the strips below it do.
+ */
+export const FLIGHT_SCENERY: Scenery = {
+  scale: 1.5,
+  clouds: [
+    { key: Cloud3, x: 0.2, y: 0.34, rise: 0.12, width: 0.2, speed: 0.011, alpha: 0.7, spread: 0.16 },
+    { key: Cloud2, x: 0.75, y: 0.4, rise: 0.14, width: 0.26, speed: 0.014, alpha: 0.75, spread: 0.18 },
+    { key: Cloud2, x: 0.45, y: 0.55, rise: 0.2, width: 0.46, speed: 0.024, alpha: 0.9, spread: 0.1 },
+    { key: Cloud1, x: 1.15, y: 0.6, rise: 0.26, width: 0.7, speed: 0.036, alpha: 0.95, spread: 0.1 },
+    { key: Cloud3, x: 1.6, y: 0.24, rise: 0.2, width: 0.5, speed: 0.05, alpha: 0.85, spread: 0.14 },
+    { key: Cloud1, x: 2.1, y: 0.72, rise: 0.32, width: 0.95, speed: 0.068, alpha: 0.95, spread: 0.08 },
+  ],
+  foreground: [
+    { key: Cloud1, x: 1.5, y: 1.06, rise: 0.45, width: 2, speed: 0.24, alpha: 0.36, spread: 0.06 },
+    { key: Cloud2, x: 3.4, y: 0.02, rise: 0.3, width: 1.6, speed: 0.3, alpha: 0.22, spread: 0.08 },
+  ],
+};
 
 const Depth = {
   Sky: 0,
@@ -60,12 +117,14 @@ export class SkyLayers {
   private readonly strips: Strip[];
   private readonly clouds: Cloud[];
   private readonly foreground: Cloud[];
+  private readonly scale: number;
   private readonly streaks: { image: Phaser.GameObjects.Image; speed: number }[];
   private lastSky = '';
   private width = 1;
   private height = 1;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, scenery: Scenery) {
+    this.scale = scenery.scale;
     this.skyTexture = scene.textures.get(EffectTexture.Sky) as Phaser.Textures.CanvasTexture;
     this.sky = scene.add.image(0, 0, EffectTexture.Sky).setOrigin(0).setDepth(Depth.Sky);
     this.stars = scene.add.image(0, 0, EffectTexture.Stars).setOrigin(0).setDepth(Depth.Stars);
@@ -99,21 +158,15 @@ export class SkyLayers {
     ];
     this.floor = scene.add.rectangle(0, 0, 16, 16, 0xffffff).setOrigin(0).setDepth(Depth.Floor);
 
-    const cloud = (key: string, depth: number, x: number, values: Omit<Cloud, 'image'>): Cloud => ({
-      image: scene.add.image(x, 0, key).setDepth(depth).setAlpha(values.alpha),
-      ...values,
-    });
     // `x` starts as a fraction of the screen and becomes pixels in `resize`.
-    this.clouds = [
-      cloud(TextureKey.Cloud2, Depth.CloudsBehind, 0.12, { y: 0.55, rise: 0.2, width: 0.42, speed: 0.016, alpha: 0.85 }),
-      cloud(TextureKey.Cloud3, Depth.CloudsBehind, 0.55, { y: 0.6, rise: 0.2, width: 0.3, speed: 0.014, alpha: 0.8 }),
-      cloud(TextureKey.Cloud1, Depth.CloudsBehind + 0.1, 0.95, { y: 0.62, rise: 0.26, width: 0.66, speed: 0.026, alpha: 0.95 }),
-      cloud(TextureKey.Cloud3, Depth.CloudsBehind + 0.2, 1.3, { y: 0.7, rise: 0.3, width: 0.5, speed: 0.034, alpha: 0.95 }),
-    ];
-    this.foreground = [
-      cloud(TextureKey.Cloud1, Depth.Foreground, 1.4, { y: 1.02, rise: 0.5, width: 2.1, speed: 0.2, alpha: 0.5 }),
-      cloud(TextureKey.Cloud2, Depth.Foreground, 3.1, { y: 0.98, rise: 0.5, width: 1.7, speed: 0.26, alpha: 0.42 }),
-    ];
+    const cloud = (plan: CloudPlan, depth: number): Cloud => ({
+      plan,
+      image: scene.add.image(plan.x, 0, plan.key).setDepth(depth),
+      y: plan.y,
+      width: plan.width,
+    });
+    this.clouds = scenery.clouds.map((plan, i) => cloud(plan, Depth.CloudsBehind + i * 0.05));
+    this.foreground = scenery.foreground.map((plan) => cloud(plan, Depth.Foreground));
     this.streaks = Array.from({ length: STREAK_COUNT }, () => ({
       image: scene.add
         .image(Math.random(), Math.random(), EffectTexture.Streak)
@@ -134,12 +187,10 @@ export class SkyLayers {
     this.sky.setDisplaySize(width, height);
     this.stars.setDisplaySize(Math.max(width, height * 1.4), height * 0.75);
     for (const { tile, pictureHeight, height: part } of this.strips) {
-      const scale = (height * part) / pictureHeight;
+      const scale = (height * part * this.scale) / pictureHeight;
       tile.setTileScale(scale).setSize(width, (pictureHeight - EDGE * 2) * scale);
     }
-    for (const { image, width: part } of [...this.clouds, ...this.foreground]) {
-      image.setDisplaySize(height * part, (height * part * image.height) / image.width);
-    }
+    for (const cloud of [...this.clouds, ...this.foreground]) this.sizeCloud(cloud);
   }
 
   /**
@@ -206,13 +257,24 @@ export class SkyLayers {
     tint: number,
     alpha: number,
   ): void {
-    const { image } = cloud;
-    image.x -= cloud.speed * flow * this.height * seconds;
-    image.y = (cloud.y - cloud.rise * altitude) * this.height;
-    image.setTint(tint).setAlpha(cloud.alpha * alpha);
+    const { image, plan } = cloud;
+    image.x -= plan.speed * flow * this.height * seconds;
     if (image.x < -image.displayWidth / 2) {
+      if (plan.spread) {
+        cloud.y = plan.y + (Math.random() * 2 - 1) * plan.spread;
+        cloud.width = plan.width * (0.75 + Math.random() * 0.6);
+        image.setFlipX(Math.random() < 0.5);
+        this.sizeCloud(cloud);
+      }
       image.x = this.width + image.displayWidth * (0.5 + Math.random() * 0.4);
     }
+    image.y = (cloud.y - plan.rise * altitude) * this.height;
+    image.setTint(tint).setAlpha(plan.alpha * alpha);
+  }
+
+  private sizeCloud({ image, width }: Cloud): void {
+    const size = width * this.height;
+    image.setDisplaySize(size, (size * image.height) / image.width);
   }
 
   /** Tiny ice crystals. They stretch into lines when the world speeds up. */

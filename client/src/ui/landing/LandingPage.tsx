@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { BackdropControls } from '../../game/backdrop/BackdropControls';
 import type { SectionId } from '../../navigation/routes';
 import { links } from '../../navigation/routes';
+import { usePreferences } from '../../settings/PreferencesContext';
 import { PlayButton } from '../components/PlayButton';
 import { AircraftDiagram } from './AircraftDiagram';
 import { Altimeter, altitudeText } from './Altimeter';
@@ -85,8 +86,9 @@ export function LandingPage({ controls, section }: LandingPageProps) {
                 Climb into a twin-engine fighter and take on everything that flies. Slip through
                 the formation, line up the shot and bring down the boss behind it.
               </m.p>
-              <m.div variants={rise}>
+              <m.div variants={rise} className="landing__start">
                 <PlayButton />
+                <MenuLink />
               </m.div>
             </div>
             <m.a variants={rise} className="scroll-cue" href={links.section('about')}>
@@ -111,8 +113,8 @@ export function LandingPage({ controls, section }: LandingPageProps) {
                   cabinets. There is nothing to download or install.
                 </p>
                 <p>
-                  It is being built one stage at a time. This version opens the flight deck: the
-                  sky, the aircraft and the main menu. Flying and combat come next.
+                  It is being built one stage at a time. This version gives you the
+                  Kestrel and an open sky to fly it in. Weapons and enemies come next.
                 </p>
               </div>
             </div>
@@ -129,11 +131,12 @@ export function LandingPage({ controls, section }: LandingPageProps) {
           <Section
             id="modes"
             title="Three ways to fly"
-            note="All three are in development. You can look around the main menu today."
+            note="All three are in development. Free flight is open today."
           >
             <ModeBoard />
-            <div className="landing__finale">
+            <div className="landing__finale landing__start">
               <PlayButton />
+              <MenuLink />
             </div>
           </Section>
         </main>
@@ -144,6 +147,23 @@ export function LandingPage({ controls, section }: LandingPageProps) {
       </div>
       <Altimeter readoutRef={altitudeRef} />
     </m.div>
+  );
+}
+
+function MenuLink() {
+  const { sounds } = usePreferences();
+  return (
+    <a
+      className="landing__menu"
+      href={links.menu}
+      onPointerEnter={() => sounds.hover()}
+      onClick={() => {
+        sounds.select();
+        sounds.boost();
+      }}
+    >
+      Main menu
+    </a>
   );
 }
 

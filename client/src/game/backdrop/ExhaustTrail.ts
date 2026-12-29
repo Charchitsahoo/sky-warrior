@@ -10,15 +10,19 @@ interface Puff {
   size: number;
 }
 
-const POOL_SIZE = 72;
-
 /** Soft exhaust behind an engine. The puffs are created once and then reused. */
 export class ExhaustTrail {
   private readonly puffs: Puff[];
+  private readonly opacity: number;
   private next = 0;
 
-  constructor(scene: Phaser.Scene, depth: number) {
-    this.puffs = Array.from({ length: POOL_SIZE }, () => ({
+  constructor(
+    scene: Phaser.Scene,
+    depth: number,
+    { pool, opacity }: { pool: number; opacity: number },
+  ) {
+    this.opacity = opacity;
+    this.puffs = Array.from({ length: pool }, () => ({
       image: scene.add.image(0, 0, EffectTexture.Puff).setDepth(depth).setVisible(false),
       velocityX: 0,
       velocityY: 0,
@@ -55,7 +59,8 @@ export class ExhaustTrail {
       puff.image.x += puff.velocityX * drag * seconds;
       puff.image.y += puff.velocityY * drag * seconds;
       const size = puff.size * (1 + t * 3.2);
-      puff.image.setDisplaySize(size, size).setAlpha(alpha * 0.2 * (1 - t) ** 1.4 * Math.min(1, t * 9));
+      const fade = (1 - t) ** 1.4 * Math.min(1, t * 9);
+      puff.image.setDisplaySize(size, size).setAlpha(alpha * this.opacity * fade);
     }
   }
 }

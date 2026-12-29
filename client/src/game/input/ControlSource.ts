@@ -1,0 +1,17 @@
+/** The wanted direction. Each axis runs from -1 to 1: right and down are positive. */
+export interface Steering {
+  x: number;
+  y: number;
+}
+
+/**
+ * One way to control the aircraft. The keyboard is the first. Mouse, touch and
+ * gamepad can be added by writing another class with this shape and passing it to
+ * `FlightControls`. The aircraft itself does not change.
+ */
+export interface ControlSource {
+  /** Called once per frame. A stick or finger may return values between 0 and 1. */
+  read(): Readonly<Steering>;
+  /** Removes all event listeners. */
+  destroy(): void;
+}

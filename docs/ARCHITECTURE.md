@@ -10,16 +10,21 @@
 
 React never draws gameplay and Phaser never draws menus. React re-renders are far
 too slow for 60 updates per second, and Phaser has no layout or accessibility
-support. The two sides talk only through a small typed event bus
-(`GameEventBus`), so either can change without breaking the other. The game also reports its overall status
-(loading, ready, error) through `mountGame`.
+support. The two sides never call each other directly:
+
+- `GameEventBus` carries the overall status (loading, ready, error) to React.
+- `BackdropControls` tells the menu background what to show.
+- `FlightLink` belongs to one flight. React asks it for a pause or restart, and the
+  scene reports speed, altitude, hull and score through it.
 
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React UI] -- commands --> BUS[GameEventBus]
-    BUS -- status, score, health --> UI
-    BUS <--> GAME[Phaser scenes]
+    UI[React UI] -- pause, restart --> LINK[FlightLink]
+    LINK -- speed, altitude, hull, score --> UI
+    LINK <--> GAME[Phaser scenes]
+    GAME -- loading, ready, error --> BUS[GameEventBus]
+    BUS --> UI
   end
   GAME <-- Socket.IO, Phase 10 --> SERVER[Node server, rooms in memory]
 ```
@@ -56,16 +61,19 @@ client/                      Frontend, deployed to Vercel
       PhaserGame.tsx         The only bridge component between React and Phaser
       createGame.ts          Builds the Phaser game from config
       mountGame.ts           Starts and stops the game, reports its status
-      gameProfile.ts         Which game to start: menu background or 16:9 world
+      gameProfile.ts         Which game to start: menu background, flight or test
+      FlightLink.ts          Connects one flight with its HUD and pause menu
+      viewport.ts            How much of the world a screen of any shape shows
       SkyWarriorsGame.ts     Phaser.Game subclass with crash reporting
-      fitCanvas.ts           16:9 canvas for gameplay, refitted on size changes
-      fillCanvas.ts          Full-window canvas for the menu background
-      backdrop/              Sky, clouds, headline and aircraft behind the menus
+      fitCanvas.ts           Fixed 16:9 canvas for the engine test
+      fillCanvas.ts          Full-window canvas for the menus and the game
+      backdrop/              Sky, clouds, aircraft drawing and engine effects
       config/                Constants and balance values, no logic
       events/                Typed event bus
-      scenes/                Boot, Preload, Sky (menus), Standby (engine test)
-      entities/              Phase 3+: Player, Enemy, Boss
-      systems/               Phase 4+: Weapons, spawning, scoring
+      scenes/                Boot, Preload, Sky (menus), Flight, Standby (engine test)
+      input/                 Keyboard now, other devices later
+      entities/              Player and its flight physics. Later: Enemy, Boss
+      systems/               Camera. Phase 4+: Weapons, spawning, scoring
       effects/               Phase 4+: Explosions, trails, weather
     navigation/              Addresses such as #/menu/settings
     settings/                Settings in React state, shared through a context
@@ -73,6 +81,7 @@ client/                      Frontend, deployed to Vercel
     ui/
       components/            Reusable UI pieces
       icons/                 Original line icons
+      flight/                HUD instruments and pause menu
       landing/               Landing page sections
       menu/                  Main menu, panels, settings
       screens/               Full screens
@@ -90,12 +99,14 @@ sets up everything, and `shared/` can later be imported by both sides.
 
 `Boot` (instant) -> `Preload` (loads assets, reports progress) -> next scene.
 
-There are two profiles, chosen in `gameProfile.ts`:
+There are three profiles, chosen in `gameProfile.ts`:
 
 - **Backdrop:** `Preload` -> `Sky`. A full-window picture behind the landing page and
   menus. It has no input and no gameplay.
-- **Engine test:** `Preload` -> `Standby`. The Phase 1 test picture in the fixed 16:9
-  world, reachable from the settings. Phase 3 replaces it with the gameplay scene.
+- **Flight:** `Preload` -> `Flight`. The game itself, at `#/play`. A restart runs the
+  scene again without loading anything.
+- **Engine test:** `Preload` -> `Standby`. The Phase 1 test picture in a fixed 16:9
+  frame, reachable from the settings.
 
 ## Key decisions
 
@@ -105,14 +116,31 @@ the version is held at `^3.90.0`, the final 3.x release. **Do not run
 `npm install phaser@latest`**; it would jump to a major version with a different
 renderer.
 
-### Fixed 1280 x 720 game world, scaled to fit
-Every player sees the same area, which keeps multiplayer fair and means enemy
-patterns only need tuning once. Phaser scales the picture to the window and
-centres it. The spare space is filled with a matching dark background.
+### The world is 720 units high and fills the window
+Phase 1 planned a fixed 1280 x 720 picture with empty bars around it. Phase 3 asks for
+a full-screen game, so only the height is fixed now. Dodging therefore feels the same
+on every ordinary screen, and a wide screen sees further ahead. Tall screens show at
+least 960 units of width and more sky instead. See `viewport.ts`.
 
-Trade-off: on a large monitor the canvas is upscaled and slightly softer. Menus
-and HUD text are HTML, so they stay sharp. Phase 9 measures performance and can
-add a higher render resolution as a quality setting.
+Trade-off: a wide screen has a small advantage. Multiplayer (Phase 10) needs one
+agreed area for all players, for example by limiting the width. On large monitors the
+picture is drawn smaller and scaled up, within the pixel budget below.
+
+### Flight physics without Phaser
+`FlightModel` is plain TypeScript. It always advances in steps of 1/120 second and
+blends between the last two, so the aircraft flies the same path at 30, 60 or 240
+frames per second. It can be tested without a browser, and the multiplayer server can
+run the same code later.
+
+### Input from any device
+The scene asks `FlightControls` for one direction per frame. The keyboard is one
+`ControlSource`. Mouse, touch or gamepad support means writing another one; the
+aircraft does not change. Keys are read by position, so WASD also works on a French
+keyboard.
+
+### Instruments do not re-render React
+The HUD values change on every frame. The components write them straight into the page.
+React only renders when the game is paused, resumed or restarted.
 
 ### One background for landing page and menu
 Both screens share a single Phaser game, so the aircraft can fly from one to the
@@ -124,8 +152,8 @@ The headline is drawn by Phaser between the sky and the aircraft, which lets the
 aircraft fly in front of the letters. The page holds the same words for screen readers.
 
 ### Pre-rendered aircraft
-The aircraft is an original 3D model, rendered to 11 pictures per view at different
-bank angles. The game blends between them. It looks solid and lit, and costs no more
+The aircraft is an original 3D model, rendered at different bank angles: 11 pictures
+for each menu view and 21 for the game. The game blends between them. It looks solid and lit, and costs no more
 to draw than a flat sprite.
 
 ### Addresses without a router
@@ -140,7 +168,7 @@ loading screen appears immediately, and a failed download can show a useful erro
 Bullets are reused instead of created and destroyed. This avoids memory churn,
 which is the usual cause of stutter in browser shooters.
 
-### Arcade Physics
+### Simple collisions (Phase 4)
 Simple boxes and circles are enough for a shooter and much cheaper than Matter.js.
 
 ### The server decides multiplayer results (Phase 10-11)
@@ -159,6 +187,8 @@ Found while testing Phase 1. Keep these fixes unless Phaser is replaced.
 | Loading hangs at 100% if a missing SVG is answered with a web page | SVGs are loaded without a size option; see `config/assets.ts` |
 | An error in a scene freezes the picture | `SkyWarriorsGame.ts` catches it and shows the error screen |
 | `TileSprite.texture` reports the size of an internal canvas, not of the picture | `SkyLayers.ts` keeps the picture height itself |
+| Every game leaves a listener for tab changes behind | `SkyWarriorsGame.ts` removes it with the game |
+| Old canvases keep their graphics memory until the browser cleans up | `SkyWarriorsGame.ts` releases it at once |
 | The default build shares helper code with our app file, which breaks caching | `vite.config.ts` points to Phaser's ES module build |
 
 Phaser is imported as `import * as Phaser from 'phaser'`, because the ES module build
@@ -182,10 +212,12 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 - 60 FPS in normal play, never below 45 FPS in a boss fight.
 - At most 150 draw calls and 400 live particles.
 - Textures no larger than 2048 x 2048, packed into atlases from Phase 4.
-- First download under 2.5 MB, not counting music. Phase 2 uses about 2.1 MB, of which
-  1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page appears.
-- The menu background draws at most 2.3 million pixels per frame. Measured on the
-  reference machine at 1800 x 1013: about 8 ms per frame, with 16.7 ms available.
+- First download under 2.5 MB, not counting music. The landing page uses about 2.1 MB,
+  of which 1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page
+  appears, and the in-flight aircraft (0.25 MB) when a flight starts.
+- Menus and game draw at most 2.3 million pixels per frame. Measured in flight on the
+  reference machine: about 8 ms per frame at 1800 x 1013 and 10 ms at 2335 x 985, with
+  16.7 ms available.
 
 ## Dependencies
 

@@ -59,6 +59,8 @@ const DUSK: Mood = {
 };
 
 const MENU: Record<Exclude<BackdropView, 'landing'>, Mood> = {
+  // Free flight looks the same in the menu and in the game.
+  flight: { ...DAY, sunX: 0.8, sunY: 0.34 },
   // First light over the mountains.
   campaign: {
     ...DAY,
@@ -174,4 +176,13 @@ export function moodFor(view: BackdropView, scroll: number): Mood {
   if (view !== 'landing') return MENU[view];
   const t = Math.min(1, scroll / 0.45);
   return mixMood(DAY, DUSK, t * t * (3 - 2 * t));
+}
+
+/** Seconds from clear day to warm light and back. */
+const LIGHT_CYCLE = 220;
+
+/** The light during a flight. It changes so slowly that no change is ever visible. */
+export function flightMood(seconds: number): Mood {
+  const warmth = 0.5 - 0.5 * Math.cos((seconds / LIGHT_CYCLE) * Math.PI * 2);
+  return mixMood(MENU.flight, MENU.campaign, warmth * 0.9);
 }

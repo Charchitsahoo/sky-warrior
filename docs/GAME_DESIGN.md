@@ -41,6 +41,9 @@ key players can also use `Enter`.
 - The hitbox is smaller than the sprite (about 60 percent), which makes near
   misses feel generous.
 - The world scrolls by itself. The player moves inside the visible area.
+- Speed is limited in every direction together, so a diagonal is not faster.
+- The aircraft slows down before a screen edge instead of hitting it.
+- The balance values are in `client/src/game/config/flight.ts`.
 
 ## Combat
 

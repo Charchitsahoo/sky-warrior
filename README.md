@@ -3,8 +3,8 @@
 A 2D side-scrolling air combat game for the browser, built with React, TypeScript
 and Phaser 3.
 
-**Status:** Phase 2 of 13 (landing page and main menu). You can explore the landing
-page, the animated menu and the settings. There is no gameplay yet. See the [roadmap](docs/ROADMAP.md).
+**Status:** Phase 3 of 13 (core flight). Press **Play now** to fly the Kestrel through
+an open sky. There are no weapons or enemies yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -31,11 +31,17 @@ Run these in the project's main folder.
 
 ## Controls
 
-| Key | In the main menu |
-| --- | --- |
-| Arrow up / down, or W / S | Choose an entry |
-| Enter | Open it |
-| Esc | Go back |
+| Key | While flying | In the menus |
+| --- | --- | --- |
+| W or arrow up | Climb | Previous entry |
+| S or arrow down | Dive | Next entry |
+| A or arrow left | Fall back | - |
+| D or arrow right | Move ahead | - |
+| Esc | Pause and resume (also P) | Go back |
+| Enter | - | Open or choose |
+
+The game also pauses by itself when you switch to another window. You need a keyboard
+to fly; touch and mouse controls come later.
 
 Nothing is saved: settings return to their defaults when you reload the page. This
 project has [no database](docs/ARCHITECTURE.md#no-database-ever) by design.

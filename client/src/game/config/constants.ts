@@ -1,4 +1,4 @@
-/** The fixed size of the game world. Phaser scales it to fit the window. */
+/** The size of the engine test picture. Phaser scales it to fit the window. */
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
 
@@ -23,4 +23,5 @@ export const SceneKey = {
   Preload: 'Preload',
   Standby: 'Standby',
   Sky: 'Sky',
+  Flight: 'Flight',
 } as const;

@@ -64,7 +64,7 @@
 /* List */
 
 .menu-list {
-  --row: clamp(3.75rem, 10.5vh, 6rem);
+  --row: clamp(3.25rem, 9.4vh, 5.5rem);
 
   width: min(35rem, 100%);
 }
@@ -456,7 +456,7 @@
   }
 
   .menu-list {
-    --row: 2.75rem;
+    --row: 2.375rem;
   }
 
   .menu-list .icon {
@@ -486,7 +486,7 @@
   }
 
   .menu-list {
-    --row: clamp(3.25rem, 8vh, 4.5rem);
+    --row: clamp(2.75rem, 7vh, 4rem);
   }
 
   .menu-list a {

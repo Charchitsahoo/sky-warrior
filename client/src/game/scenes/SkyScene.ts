@@ -5,7 +5,7 @@ import { createEffectTextures } from '../backdrop/effectTextures';
 import { Headline, isWide, loadHeadlineFont } from '../backdrop/Headline';
 import type { Mood } from '../backdrop/moods';
 import { mixMood, moodFor } from '../backdrop/moods';
-import { SkyLayers } from '../backdrop/SkyLayers';
+import { MENU_SCENERY, SkyLayers } from '../backdrop/SkyLayers';
 import { MENU_ASSETS } from '../config/assets';
 import { SceneKey } from '../config/constants';
 import type { GameEventBus } from '../events/GameEventBus';
@@ -33,6 +33,7 @@ type MenuView = Exclude<BackdropView, 'landing'>;
 
 const WIDE: Record<BackdropView, Placement> = {
   landing: { x: 0.385, y: 0.605, width: 0.55, tilt: 0, altitude: 0 },
+  flight: { x: 0.71, y: 0.46, width: 0.54, tilt: -0.07, altitude: 0.08 },
   campaign: { x: 0.715, y: 0.46, width: 0.52, tilt: -0.04, altitude: 0.18 },
   endless: { x: 0.72, y: 0.45, width: 0.5, tilt: -0.13, altitude: 0.42 },
   hangar: { x: 0.7, y: 0.47, width: 0.57, tilt: 0, altitude: 0 },
@@ -42,6 +43,7 @@ const WIDE: Record<BackdropView, Placement> = {
 
 const TALL: Record<BackdropView, Placement> = {
   landing: { x: 0.48, y: 0.53, width: 1.02, tilt: 0, altitude: 0 },
+  flight: { x: 0.52, y: 0.24, width: 0.94, tilt: -0.07, altitude: 0.08 },
   campaign: { x: 0.52, y: 0.24, width: 0.92, tilt: -0.04, altitude: 0.18 },
   endless: { x: 0.52, y: 0.24, width: 0.88, tilt: -0.13, altitude: 0.42 },
   hangar: { x: 0.52, y: 0.24, width: 0.98, tilt: 0, altitude: 0 },
@@ -66,7 +68,7 @@ export class SkyScene extends Phaser.Scene {
   private wingman: AircraftDisplay | null = null;
 
   private view: BackdropView = 'landing';
-  private lastMenuView: MenuView = 'campaign';
+  private lastMenuView: MenuView = 'flight';
   private quality = '';
   private mood: Mood = moodFor('landing', 0);
   private placement: Placement = WIDE.landing;
@@ -88,7 +90,7 @@ export class SkyScene extends Phaser.Scene {
     createEffectTextures(this);
     this.view = this.controls.view;
     this.mood = moodFor(this.view, this.controls.scroll);
-    this.layers = new SkyLayers(this);
+    this.layers = new SkyLayers(this, MENU_SCENERY);
     this.landingJet = new AircraftDisplay(this, {
       view: 'chase',
       depth: JET_DEPTH,

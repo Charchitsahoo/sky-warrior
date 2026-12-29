@@ -7,8 +7,8 @@ database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-datab
 | --- | --- | --- |
 | 0 | Planning and architecture | Done |
 | 1 | Project setup | Done |
-| 2 | Landing page and main menu | Done, waiting for approval |
-| 3 | Core aircraft gameplay | Not started |
+| 2 | Landing page and main menu | Done |
+| 3 | Core aircraft gameplay | Done, waiting for approval |
 | 4 | Weapons and combat | Not started |
 | 5 | Environments and visual effects | Not started |
 | 6 | Enemies, bosses and difficulty | Not started |

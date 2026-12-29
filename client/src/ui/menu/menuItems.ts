@@ -1,4 +1,4 @@
-import type { MenuItemId } from '../../navigation/routes';
+import type { MenuItemId, PanelId } from '../../navigation/routes';
 
 interface MenuItem {
   id: MenuItemId;
@@ -8,6 +8,7 @@ interface MenuItem {
 }
 
 export const MENU_ITEMS: readonly MenuItem[] = [
+  { id: 'flight', label: 'Free flight', hint: 'An open sky, and nobody shooting back.' },
   { id: 'campaign', label: 'Campaign', hint: 'Nine missions, three skies, three bosses.' },
   { id: 'endless', label: 'Endless survival', hint: 'One life against waves that never stop.' },
   { id: 'hangar', label: 'Aircraft hangar', hint: 'Choose, upgrade and repaint your aircraft.' },
@@ -15,7 +16,7 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   { id: 'settings', label: 'Settings', hint: 'Sound, graphics and motion.' },
 ];
 
-export type UpcomingId = Exclude<MenuItemId, 'settings'> | 'profile';
+export type UpcomingId = Exclude<PanelId, 'settings'>;
 
 /** What a part of the game will offer. Shown instead of pretending that it works. */
 export const UPCOMING: Record<UpcomingId, { title: string; intro: string; plans: string[] }> = {

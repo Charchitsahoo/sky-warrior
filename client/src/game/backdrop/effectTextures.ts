@@ -6,6 +6,7 @@ export const EffectTexture = {
   Rays: 'fx-rays',
   Stars: 'fx-stars',
   Plume: 'fx-plume',
+  Flame: 'fx-flame',
   Puff: 'fx-puff',
   Streak: 'fx-streak',
 } as const;
@@ -46,6 +47,7 @@ export function createEffectTextures(scene: Phaser.Scene): void {
     }
   });
   make(EffectTexture.Plume, 512, 128, paintPlume);
+  make(EffectTexture.Flame, 256, 64, paintFlame);
   make(EffectTexture.Puff, 128, 128, (ctx, w) => {
     ctx.fillStyle = radial(ctx, w / 2, [
       [0, 'rgba(255,255,255,0.55)'],
@@ -119,6 +121,29 @@ function paintPlume(ctx: CanvasRenderingContext2D, w: number, h: number): void {
       image.data[i + 1] = 255 * Math.min(1, heat * 0.5 + core * 0.92 + knots * fade * 0.4);
       image.data[i + 2] = 255 * Math.min(1, heat * 0.2 + core * 0.8 + knots * fade * 0.42);
       image.data[i + 3] = 255 * Math.min(1, heat * 0.95 + core + knots * fade * 0.4);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/**
+ * The same flame for bright skies. Here the colour stays strong up to the edge and
+ * only the opacity fades, so it can be drawn normally instead of as added light.
+ */
+function paintFlame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const along = 1 - x / w;
+      const across = Math.abs(y - h / 2) / (h / 2);
+      const radius = 0.62 * (1 - along) ** 0.55 + 0.05;
+      const heat = Math.max(0, 1 - (across / radius) ** 2) * (1 - along) ** 1.25;
+      const core = Math.max(0, 1 - across / (radius * 0.6)) * (1 - along) ** 2;
+      const i = (y * w + x) * 4;
+      image.data[i] = 255;
+      image.data[i + 1] = 255 * Math.min(1, 0.42 + heat * 0.3 + core * 0.6);
+      image.data[i + 2] = 255 * Math.min(1, 0.1 + heat * 0.14 + core * 0.95);
+      image.data[i + 3] = 255 * Math.min(1, heat * 1.05);
     }
   }
   ctx.putImageData(image, 0, 0);

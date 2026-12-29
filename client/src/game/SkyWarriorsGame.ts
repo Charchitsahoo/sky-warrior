@@ -16,6 +16,39 @@ export class SkyWarriorsGame extends Phaser.Game {
   constructor(config: Phaser.Types.Core.GameConfig, onCrash: (cause: unknown) => void) {
     super(config);
     this.onCrash = onCrash;
+    this.events.once(Phaser.Core.Events.DESTROY, () => this.releaseGraphics());
+  }
+
+  /**
+   * Phaser listens for tab changes here and never stops, not even after the game is
+   * gone. This notes down that one listener, so it can be removed with the game.
+   */
+  protected override start(): void {
+    const add = document.addEventListener.bind(document);
+    document.addEventListener = (type: string, listener: EventListener, options?: boolean) => {
+      add(type, listener, options);
+      if (type !== 'visibilitychange') return;
+      this.events.once(Phaser.Core.Events.DESTROY, () => {
+        document.removeEventListener(type, listener, options);
+      });
+    };
+    try {
+      super.start();
+    } finally {
+      // Uncovers the browser's own method again.
+      Reflect.deleteProperty(document, 'addEventListener');
+    }
+  }
+
+  /**
+   * Browsers allow only a few canvases with WebGL at a time and are slow to clean up
+   * old ones. Changing between the menu and the game would otherwise use them up.
+   */
+  private releaseGraphics(): void {
+    if (!(this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    const release = this.renderer.gl.getExtension('WEBGL_lose_context');
+    // After Phaser has finished its own cleaning up.
+    queueMicrotask(() => release?.loseContext());
   }
 
   override step(time: number, delta: number): void {

@@ -31,6 +31,9 @@ npm --prefix tools/art-studio install
 npm --prefix tools/art-studio run dev
 ```
 
+There are three views of the aircraft: `chase` for the landing page, `hero` for the
+menu and `flight` for the game. The last one covers 30 degrees of bank each way.
+
 Open http://localhost:5190 and use the browser console. Files are saved straight to
 `client/public/assets/menu`.
 
@@ -39,6 +42,11 @@ await studio.sky(['cirrus', 'cloud-1'], { quality: 0.66 });
 await studio.exportAircraft('hero', {
   rolls: [-6, -4.8, -3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.8, 6],
   width: 1100,
+});
+await studio.exportAircraft('flight', {
+  rolls: Array.from({ length: 21 }, (_, i) => -30 + i * 3),
+  width: 460,
+  quality: 0.86,
 });
 ```
 

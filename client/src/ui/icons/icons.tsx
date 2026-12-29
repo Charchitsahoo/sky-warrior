@@ -24,6 +24,12 @@ const jet = (x: number, y: number, size: number): string =>
   `M${x + size} ${y - size}L${x - size * 0.75} ${y - size * 0.1}L${x} ${y}L${x + size * 0.1} ${y + size * 0.75}Z`;
 
 const menuIcons: Record<MenuItemId, ReactNode> = {
+  flight: (
+    <Icon>
+      <path d={jet(19, 13, 8)} fill="currentColor" stroke="none" />
+      <path d="M4 22h8M8 27h14M17 22h11" />
+    </Icon>
+  ),
   campaign: (
     <Icon>
       <path d="M4 25l5-7 5 3 6-9" strokeDasharray="2.5 3.4" />
@@ -93,6 +99,12 @@ export const PilotIcon = () => (
     <path d="M6 20v-4C6 9.9 10.5 5 16 5s10 4.9 10 11v4" />
     <path d="M6.2 14.5h19.6v3.3c0 2.6-2.6 4.2-5.3 4.2h-9c-2.7 0-5.3-1.6-5.3-4.2z" fill="currentColor" stroke="none" />
     <path d="M12 22.5l1.5 4h5l1.5-4" />
+  </Icon>
+);
+
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M11 7v18M21 7v18" strokeWidth="4" strokeLinecap="butt" />
   </Icon>
 );
 

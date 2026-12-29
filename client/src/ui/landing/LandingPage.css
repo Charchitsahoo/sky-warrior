@@ -237,3 +237,29 @@
     inset: -5rem -10rem -6rem;
   }
 }
+
+/* The two ways in: straight into the air, or through the main menu. */
+.landing__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.75rem;
+}
+
+.landing__menu {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-paper);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgb(245 249 253 / 45%);
+  text-decoration-thickness: 2px;
+  text-shadow: 0 1px 10px rgb(var(--color-ink-rgb) / 90%);
+  text-underline-offset: 0.4em;
+  transition: text-decoration-color 180ms ease;
+}
+
+.landing__menu:hover {
+  text-decoration-color: var(--color-dawn);
+}

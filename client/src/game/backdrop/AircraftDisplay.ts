@@ -37,13 +37,21 @@ interface AircraftOptions {
   depth: number;
   /** True when the engines face the viewer, so the flame covers the aircraft. */
   enginesInFront: boolean;
+  /** `strong` is for playing: longer flames and an unbroken trail. */
+  exhaust?: keyof typeof EXHAUST;
 }
+
+const EXHAUST = {
+  calm: { flame: 1, speed: 1, interval: 0.032, perPuff: 2, pool: 72, opacity: 0.2 },
+  // One puff at a time, from each engine in turn, but twice as often.
+  strong: { flame: 1.55, speed: 2, interval: 0.015, perPuff: 1, pool: 96, opacity: 0.36 },
+} as const;
 
 const NOZZLES = ['nozzleLeft', 'nozzleRight'] as const;
 
 /**
- * The aircraft shown in the menus. It blends between pre-rendered bank angles and
- * attaches flames, glow and exhaust to the engines. It has no gameplay behaviour.
+ * Draws an aircraft, in the menus and in the game. It blends between pre-rendered
+ * bank angles and attaches flames, glow and exhaust. It has no gameplay behaviour.
  */
 export class AircraftDisplay {
   private readonly data: AircraftData;
@@ -54,15 +62,18 @@ export class AircraftDisplay {
   private readonly glows: Phaser.GameObjects.Image[];
   private readonly exhaust: ExhaustTrail;
   private readonly vapour: Phaser.GameObjects.Image[];
+  private readonly style: (typeof EXHAUST)[keyof typeof EXHAUST];
   private exhaustClock = 0;
+  private nextNozzle = 0;
 
-  constructor(scene: Phaser.Scene, { view, depth, enginesInFront }: AircraftOptions) {
+  constructor(scene: Phaser.Scene, { view, depth, enginesInFront, exhaust = 'calm' }: AircraftOptions) {
+    this.style = EXHAUST[exhaust];
     this.data = scene.cache.json.get(aircraftDataKey(view)) as AircraftData;
     this.keys = this.data.frames.map((_, i) => aircraftFrameKey(view, i));
     const firstKey = this.keys[0] ?? '';
     const effectDepth = enginesInFront ? depth + 0.3 : depth - 0.2;
 
-    this.exhaust = new ExhaustTrail(scene, depth - 0.4);
+    this.exhaust = new ExhaustTrail(scene, depth - 0.4, this.style);
     this.vapour = NOZZLES.map(() =>
       scene.add.image(0, 0, EffectTexture.Streak).setOrigin(1, 0.5).setDepth(depth - 0.3),
     );
@@ -70,9 +81,10 @@ export class AircraftDisplay {
     this.upper = scene.add.image(0, 0, firstKey).setDepth(depth + 0.1);
     this.plumes = NOZZLES.map(() =>
       scene.add
-        .image(0, 0, EffectTexture.Plume)
+        .image(0, 0, exhaust === 'strong' ? EffectTexture.Flame : EffectTexture.Plume)
         .setOrigin(0.985, 0.5)
-        .setBlendMode(Phaser.BlendModes.ADD)
+        // Added light turns white on a bright sky. The strong flame keeps its colour.
+        .setBlendMode(exhaust === 'strong' ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
         .setDepth(effectDepth),
     );
     this.glows = NOZZLES.map(() =>
@@ -139,7 +151,10 @@ export class AircraftDisplay {
       this.plumes[i]
         ?.setPosition(nozzle.x, nozzle.y)
         .setRotation(angle)
-        .setDisplaySize(pose.width * (0.1 + 0.3 * power), pose.width * (0.052 + 0.02 * power))
+        .setDisplaySize(
+          pose.width * (0.1 + 0.3 * power) * this.style.flame,
+          pose.width * (0.052 + 0.02 * power) * this.style.flame,
+        )
         .setAlpha(pose.alpha * (0.45 + 0.5 * power));
       this.glows[i]
         ?.setPosition(nozzle.x, nozzle.y)
@@ -153,10 +168,10 @@ export class AircraftDisplay {
         ?.setPosition(tip.x, tip.y)
         .setRotation(angle)
         .setDisplaySize(pose.width * 0.34, pose.width * 0.007)
-        .setAlpha(pose.alpha * (0.1 + 0.05 * Math.abs(pose.bank)));
+        .setAlpha(pose.alpha * Math.min(0.5, 0.1 + 0.05 * Math.abs(pose.bank)));
     });
 
-    this.emitExhaust(nozzles, direction, pose, delta);
+    this.emitExhaust(nozzles, direction, pose, delta / 1000);
   }
 
   private place(
@@ -179,23 +194,30 @@ export class AircraftDisplay {
     nozzles: readonly Phaser.Math.Vector2[],
     direction: Phaser.Math.Vector2,
     pose: AircraftPose,
-    delta: number,
+    seconds: number,
   ): void {
-    this.exhaustClock += delta;
-    if (this.exhaustClock < 32 || pose.throttle < 0.05) return;
-    this.exhaustClock = 0;
-
+    if (pose.throttle < 0.05) return;
+    const { interval, perPuff } = this.style;
+    this.exhaustClock = Math.min(this.exhaustClock + seconds, interval * 5);
     const start = pose.width * 0.12;
-    const speed = pose.width * (0.45 + 0.55 * pose.throttle);
-    for (const nozzle of nozzles) {
-      this.exhaust.emit(
-        nozzle.x + direction.x * start,
-        nozzle.y + direction.y * start,
-        direction.x * speed,
-        direction.y * speed,
-        pose.width * 0.075,
-        pose.tint,
-      );
+    const speed = pose.width * (0.45 + 0.55 * pose.throttle) * this.style.speed;
+    while (this.exhaustClock >= interval) {
+      this.exhaustClock -= interval;
+      // Where the puff would be by now, so slow frames leave no holes in the trail.
+      const distance = start + speed * this.exhaustClock;
+      for (let i = 0; i < perPuff; i++) {
+        const nozzle = nozzles[this.nextNozzle];
+        this.nextNozzle = (this.nextNozzle + 1) % nozzles.length;
+        if (!nozzle) continue;
+        this.exhaust.emit(
+          nozzle.x + direction.x * distance,
+          nozzle.y + direction.y * distance,
+          direction.x * speed,
+          direction.y * speed,
+          pose.width * 0.075,
+          pose.tint,
+        );
+      }
     }
   }
 }
