@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildAircraft } from './aircraft.js';
+import { BOSS_MODELS } from './bosses.js';
 import { MODELS } from './enemies.js';
 import { renderExplosion } from './explosion.js';
 import { POWER_UP_MODELS, POWER_UPS } from './powerups.js';
@@ -70,7 +71,7 @@ scene.add(attitude);
 /** Puts another aircraft on the stage. Each one is built when it is first needed. */
 const built = { kestrel };
 function use(name = 'kestrel') {
-  built[name] ??= (MODELS[name] ?? POWER_UP_MODELS[name])();
+  built[name] ??= (MODELS[name] ?? BOSS_MODELS[name] ?? POWER_UP_MODELS[name])();
   if (jet === built[name]) return;
   attitude.remove(jet);
   jet = built[name];
@@ -87,6 +88,11 @@ export const VIEWS = {
   scout: { model: 'scout', heading: 166, elevation: 13, pitch: 0, roll: -12, distance: 30, fov: 24, width: 1400, height: 700 },
   interceptor: { model: 'interceptor', heading: 166, elevation: 13, pitch: 0, roll: -12, distance: 40, fov: 24, width: 1400, height: 700 },
   bomber: { model: 'bomber', heading: 163, elevation: 11, pitch: 0, roll: -6, distance: 60, fov: 24, width: 1400, height: 760 },
+  kamikaze: { model: 'kamikaze', heading: 160, elevation: 12, pitch: 0, roll: -10, distance: 28, fov: 24, width: 1400, height: 760 },
+  elite: { model: 'elite', heading: 164, elevation: 15, pitch: 0, roll: -14, distance: 42, fov: 24, width: 1400, height: 700 },
+  ironclad: { model: 'ironclad', heading: 162, elevation: 9, pitch: 0, roll: -5, distance: 66, fov: 24, width: 1500, height: 900 },
+  obsidian: { model: 'obsidian', heading: 160, elevation: 13, pitch: 0, roll: -14, distance: 62, fov: 24, width: 1500, height: 900 },
+  rocket: { model: 'rocket', heading: 10, elevation: 10, pitch: 0, roll: 0, distance: 10, fov: 24, width: 1200, height: 420 },
   missile: { model: 'missile', heading: 10, elevation: 10, pitch: 0, roll: 0, distance: 10, fov: 24, width: 1200, height: 420 },
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`debris-${i}`, { model: `debris-${i}`, heading: 0, elevation: 15, pitch: 0, roll: 0, distance: 9, fov: 24, width: 700, height: 700 }])),
   ...Object.fromEntries(Object.keys(POWER_UP_MODELS).map((model) => [model, { model, heading: 0, elevation: 6, pitch: 0, roll: 0, distance: 8, fov: 24, width: 600, height: 600 }])),
@@ -216,7 +222,7 @@ function powerUpShots() {
   return POWER_UPS.flatMap((kind) => headings.map((heading) => ({ view: `power-${kind}`, heading })));
 }
 
-/** Renders everything in `assets/combat`: enemies, missile, debris, power-ups and fireball. */
+/** Renders everything in `assets/combat`: enemies, bosses, missiles, debris, power-ups and fireball. */
 export async function exportCombat() {
   const rolls = [-24, -18, -12, -6, 0, 6, 12, 18, 24];
   const banked = (view) => rolls.map((roll) => ({ view, roll }));
@@ -224,6 +230,12 @@ export async function exportCombat() {
     scout: await sheet('scout', banked('scout'), { width: 240, columns: 3 }),
     interceptor: await sheet('interceptor', banked('interceptor'), { width: 330, columns: 3 }),
     bomber: await sheet('bomber', banked('bomber'), { width: 480, columns: 3 }),
+    kamikaze: await sheet('kamikaze', banked('kamikaze'), { width: 210, columns: 3 }),
+    elite: await sheet('elite', banked('elite'), { width: 360, columns: 3 }),
+    // The first boss is far too heavy to bank as much as the others.
+    ironclad: await sheet('ironclad', [-8, -4, 0, 4, 8].map((roll) => ({ view: 'ironclad', roll })), { width: 900, columns: 2, quality: 0.84 }),
+    obsidian: await sheet('obsidian', rolls.map((roll) => ({ view: 'obsidian', roll })), { width: 660, columns: 3, quality: 0.84 }),
+    rocket: await sheet('rocket', [0, 22.5, 45, 67.5].map((roll) => ({ view: 'rocket', roll })), { width: 150, columns: 1 }),
     missile: await sheet('missile', [0, 22.5, 45, 67.5].map((roll) => ({ view: 'missile', roll })), { width: 150, columns: 1 }),
     debris: await sheet('debris', [0, 1, 2, 3].map((i) => ({ view: `debris-${i}` })), { width: 96, square: true }),
     powerups: await sheet('powerups', powerUpShots(), { width: 112, columns: 7 }),

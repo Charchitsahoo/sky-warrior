@@ -35,6 +35,10 @@ export const PLAYER = {
   safeTime: 1,
   /** About 60 percent of the picture, so near misses feel generous. */
   hitbox: { width: 142, height: 30 },
+  /** Shells must come closer than that, so weaving through them is possible. */
+  core: { width: 92, height: 18 },
+  /** Shorter than `safeTime`, so one small hit is no protection from the next attack. */
+  safeTimeShell: 0.6,
   /** Damage to an enemy that the player flies into. */
   ram: 10,
   /** Health below this share makes the aircraft smoke. */
@@ -42,38 +46,6 @@ export const PLAYER = {
   /** Pause between the explosion and the result screen. */
   resultDelay: 1.7,
 } as const;
-
-export type EnemyKind = 'scout' | 'interceptor' | 'bomber';
-
-export interface EnemyStats {
-  health: number;
-  speed: number;
-  /** Size of the picture, and of the part that can be hit. */
-  width: number;
-  hitbox: { width: number; height: number };
-  score: number;
-  /** Damage to the player in a collision. */
-  ram: number;
-  /** What it costs the wave budget. */
-  threat: number;
-  /** The first wave it may appear in. */
-  firstWave: number;
-}
-
-export const ENEMIES: Readonly<Record<EnemyKind, EnemyStats>> = {
-  scout: {
-    health: 3, speed: 265, width: 122, hitbox: { width: 98, height: 28 },
-    score: 100, ram: 20, threat: 1, firstWave: 1,
-  },
-  interceptor: {
-    health: 8, speed: 320, width: 168, hitbox: { width: 134, height: 32 },
-    score: 250, ram: 30, threat: 2.5, firstWave: 2,
-  },
-  bomber: {
-    health: 32, speed: 115, width: 268, hitbox: { width: 220, height: 62 },
-    score: 600, ram: 45, threat: 5, firstWave: 4,
-  },
-};
 
 export const WAVES = {
   /**
@@ -95,7 +67,12 @@ export const WAVES = {
   toughFrom: 4,
   toughnessPerWave: 0.07,
   topToughness: 4,
-  /** The next wave does not wait longer than this for stragglers. */
+  /** Enemies shoot more often and their shells get faster, up to a limit. */
+  firePerWave: 0.05,
+  topFire: 1.9,
+  shellSpeedPerWave: 0.012,
+  topShellSpeed: 1.25,
+  /** The next wave does not wait longer than this for stragglers. A boss does. */
   patience: 9,
   maxEnemies: 16,
 } as const;

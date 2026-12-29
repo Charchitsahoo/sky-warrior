@@ -98,17 +98,16 @@ Two uses of each at the start, three at most, and one back after every three wav
 
 ### Balance
 
-Enemies get 7 percent tougher with every wave from wave 4 on, up to four times. This was set
-with simulated battles, 40 for each kind of player:
+Set with simulated battles, 40 for each kind of player, including boss battles:
 
-| Player | Without power-ups and abilities | With both |
-| --- | --- | --- |
-| Slow reactions | 104 s, wave 10 | 165 s, wave 17 |
-| Average | 112 s, wave 12 | 222 s, wave 23 |
-| Quick | 145 s, wave 15 | 282 s, wave 28 |
+| Player | Without power-ups and abilities | With both | Ironclad beaten | Obsidian beaten |
+| --- | --- | --- | --- | --- |
+| Slow reactions | 66 s, wave 5 | 120 s, wave 10 | 32 of 38 | 11 of 21 |
+| Average | 73 s, wave 5 | 168 s, wave 13 | 40 of 40 | 23 of 38 |
+| Quick | 89 s, wave 5 | 235 s, wave 18 | 40 of 40 | 36 of 39 |
 
-So the new tools roughly double a flight, and even a quick player is shot down in the end.
-The simulated players are simple. Real play may need other values.
+So the first boss is a test, the second a real obstacle, and even a quick player is shot down
+in the end. The simulated players are simple. Real play may need other values.
 
 ## Aircraft
 
@@ -127,36 +126,42 @@ Each aircraft has four upgrade tracks (gun, missiles, hull, engine) with 5 level
 
 ## Enemies
 
-| Class | Behaviour | Health | Points | Built in |
+| Class | Behaviour | Health | Points | From wave |
 | --- | --- | --- | --- | --- |
-| Scout | Flies in formation | 3 | 100 | Phase 4 |
-| Interceptor | Turns towards the player, then dashes | 8 | 250 | Phase 4 |
-| Bomber | Slow and tough | 32 | 600 | Phase 4 |
-| Gunship | Holds position, fires spreads | - | - | Phase 6 |
-| Missile carrier | Launches homing missiles that can be shot down | - | - | Phase 6 |
-| Ace | Dodges and mirrors the player | - | - | Phase 6 |
+| Scout | Flies straight, in a snake or crossing. Single bolts | 3 | 100 | 1 |
+| Interceptor | Fast zigzag or hunt. Bursts of three | 7 | 250 | 2 |
+| Kamikaze | Aims, then dives at the player | 5 | 150 | 3 |
+| Bomber | Slow. Fans of heavy shells | 34 | 600 | 4 |
+| Elite | Holds its distance and dodges. Aimed bursts | 42 | 1,000 | 6 |
 
-In Phase 4 enemies are targets: they fly, hunt and collide, but do not shoot. Their own
-weapons (light fire, mines) come with Phase 6.
+Everything enemies fire is pink with a white core and a dark edge, and nothing is drawn above
+it. No other object in the game uses that colour. A shot is announced by a growing glow.
 
-Formations built so far: sine wave, V, wall with gaps, and two lines that change places.
-Line, pincer and escort come later.
+**Waves.** 14 formations (snake, arrowhead, wall, crossing, dancers, dive, heavy, pincer, ace,
+escort, echelon, swarm, wing, fortress). Each has a first wave and a threat value. A wave
+spends its budget on formations and never repeats one directly.
 
-Enemies arrive in waves. A wave has points to spend (3 at first, 1.7 more each time) and
-buys enemies with them, so later waves are larger, faster and closer together. From wave 4
-on, every enemy is also tougher.
-Interceptors appear from wave 2 and bombers from wave 4. Everyone enters from outside the
-right edge, and never at the height of a player who is close to it.
+**Difficulty.** With every wave enemies get tougher, shoot 5 percent more often (at most 1.9
+times) and their shells fly a little faster (at most 1.25 times).
+
+**Fairness.** Everyone enters from outside the right edge, and never at the height of a player
+who is close to it. Nobody shoots at less than 270 units. Only a small part of the aircraft can
+be hit by shells, and a hit by a shell gives 0.6 seconds of invulnerability.
 
 ## Bosses
 
-Each boss has an entrance, a health bar, 2 or 3 phases, and one signature attack.
+A boss comes after every fifth wave, in turn. Each has a warning (3.4 s), an entrance, a health
+bar and three phases. When a phase ends, the boss is stunned, its shells disappear, and it
+starts to use harder attacks.
 
-| Boss | Signature attack |
-| --- | --- |
-| Ironclad (armoured bomber) | Turrets must be destroyed first |
-| Stormcaller (weather platform) | Lightning columns with a warning line |
-| Leviathan (flying carrier) | Launches fighters and sweeps with a beam |
+| Boss | Health | Attacks | Signature |
+| --- | --- | --- | --- |
+| Ironclad (flying fortress) | 520 | Broadside, barrage, hose, rockets, drones | Homing rockets that can be shot down |
+| Obsidian (prototype hunter) | 780 | Needles, spiral, rings, lance, dash, curtain | The lance: a beam with a warning line that locks 0.42 s before it fires |
+
+When one returns it has 70 percent more health and attacks 16 percent faster each time. An EMP
+blast interrupts an attack, but disables a boss only 40 percent as long. Phase 0 planned two
+other bosses, Stormcaller and Leviathan. They can still come with the campaign.
 
 ## Modes
 

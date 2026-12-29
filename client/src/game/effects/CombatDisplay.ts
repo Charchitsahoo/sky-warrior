@@ -1,11 +1,17 @@
 import type * as Phaser from 'phaser';
 import { GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
-import type { EnemyModel } from '../entities/EnemyModel';
+import { ENEMY_FIRE } from '../config/enemies';
+import type { ShellStyle } from '../config/enemies';
+import { BossModel } from '../entities/BossModel';
+import { EnemyModel } from '../entities/EnemyModel';
+import type { Foe } from '../entities/Foe';
 import type { AbilityKind, Barrel } from '../config/powerups';
 import { POWER_UP_COLORS, POWER_UPS } from '../config/powerups';
 import type { PowerUp } from '../entities/PowerUp';
-import type { Attacker, Cause, Combat, CombatEvents } from '../systems/Combat';
+import type { Attacker, Cause, Combat, CombatEvents, Danger } from '../systems/Combat';
+import type { Shell } from '../systems/EnemyFire';
 import type { Bullet } from '../systems/projectiles';
+import { BossDisplay } from './BossDisplay';
 import { CombatDepth, CombatEffects } from './CombatEffects';
 import { CombatTexture } from './combatTextures';
 import { EmpDisplay } from './EmpDisplay';
@@ -13,10 +19,13 @@ import { EnemyDisplay } from './EnemyDisplay';
 import { LaserDisplay } from './LaserDisplay';
 import { MissileDisplay } from './MissileDisplay';
 import { PowerUpDisplay } from './PowerUpDisplay';
+import { ShellDisplay } from './ShellDisplay';
 import { ShieldDisplay } from './ShieldDisplay';
 
 const TRACER = { length: 122, height: 16 } as const;
 const MUZZLE_TIME = 0.045;
+/** Time runs slowly for a moment when a boss is shot down. */
+const SLOW_MOTION = { time: 0.7, tempo: 0.3 } as const;
 /** Enemies on screen plus the wrecks that are still falling. */
 const ENEMY_DISPLAYS = WAVES.maxEnemies + 6;
 
@@ -33,7 +42,10 @@ export class CombatDisplay implements CombatEvents {
   private readonly emp: EmpDisplay;
   /** Power-ups that were collected since the last frame. */
   private readonly collected = new Set<Readonly<PowerUp>>();
-  private readonly shown = new Map<EnemyModel, EnemyDisplay>();
+  private readonly boss: BossDisplay;
+  private readonly shells: ShellDisplay;
+  private readonly shown = new Map<Foe, EnemyDisplay>();
+  private slowTime = 0;
   private readonly player: Attacker;
   private readonly shake: (strength: number) => void;
   private readonly hurtPlayer: () => void;
@@ -65,6 +77,15 @@ export class CombatDisplay implements CombatEvents {
     this.shield = new ShieldDisplay(scene);
     this.laser = new LaserDisplay(scene);
     this.emp = new EmpDisplay(scene);
+    this.boss = new BossDisplay(scene, this.effects, actions.shake);
+    this.shells = new ShellDisplay(scene, ENEMY_FIRE.pool, this.effects);
+  }
+
+  /** How fast time runs, from 0 to 1. `seconds` is real time. */
+  tempo(seconds: number): number {
+    if (this.slowTime <= 0) return 1;
+    this.slowTime -= seconds;
+    return SLOW_MOTION.tempo;
   }
 
   /** Particles that are visible now. */
@@ -75,13 +96,14 @@ export class CombatDisplay implements CombatEvents {
   update(
     combat: Combat,
     seconds: number,
-    { clock, tint, rich, still, width }: {
+    { clock, tint, rich, still, width, height }: {
       clock: number;
       tint: number;
       rich: boolean;
       still: boolean;
       /** Of the visible world. */
       width: number;
+      height: number;
     },
   ): void {
     this.effects.rich = rich;
@@ -89,6 +111,8 @@ export class CombatDisplay implements CombatEvents {
     combat.bullets.forEach((bullet, i) => this.drawTracer(bullet, i));
     combat.missiles.forEach((missile, i) => this.missiles[i]?.update(missile, clock, tint));
     for (const enemy of this.enemies) enemy.update(seconds, clock, tint, still);
+    this.boss.update(combat, seconds, { clock, tint, still, width, height });
+    this.shells.update(combat.fire.shells, seconds, clock);
     combat.powerUps.forEach((powerUp, i) => {
       const display = this.powerUps[i];
       if (this.collected.has(powerUp)) display?.collect();
@@ -161,18 +185,40 @@ export class CombatDisplay implements CombatEvents {
     this.shake(strike ? 0.35 : 0.6);
   }
 
-  enemyEntered(enemy: EnemyModel): void {
+  shellFired(x: number, y: number, style: ShellStyle): void {
+    this.effects.enemyMuzzle(x, y);
+    if (style === 'rocket') this.shake(0.12);
+  }
+
+  shellStopped({ x, y, style }: Readonly<Shell>): void {
+    if (style === 'rocket') this.effects.fireball(x, y, 96, 0.5);
+    else this.effects.fizzle(x, y);
+  }
+
+  bossStaggered(): void {
+    this.boss.stagger();
+  }
+
+  enemyEntered(enemy: Foe): void {
+    if (enemy instanceof BossModel) this.boss.show(enemy);
+    if (!(enemy instanceof EnemyModel)) return;
     const display = this.enemies.find(({ free }) => free);
     if (!display) return;
     display.show(enemy);
     this.shown.set(enemy, display);
   }
 
-  enemyHurt(enemy: EnemyModel, cause: Cause): void {
+  enemyHurt(enemy: Foe, cause: Cause): void {
+    if (enemy instanceof BossModel) this.boss.hurt();
     this.shown.get(enemy)?.hurt(cause !== 'laser');
   }
 
-  enemyDestroyed(enemy: EnemyModel, cause: Cause): void {
+  enemyDestroyed(enemy: Foe, cause: Cause): void {
+    if (enemy instanceof BossModel) {
+      this.boss.shootDown();
+      this.slowTime = SLOW_MOTION.time;
+      return;
+    }
     const display = this.shown.get(enemy);
     this.shown.delete(enemy);
     const heavy = enemy.kind === 'bomber';
@@ -187,16 +233,17 @@ export class CombatDisplay implements CombatEvents {
     this.shake(heavy ? 0.7 : 0.16);
   }
 
-  enemyLeft(enemy: EnemyModel): void {
+  enemyLeft(enemy: Foe): void {
     this.shown.get(enemy)?.hide();
     this.shown.delete(enemy);
   }
 
-  playerHurt(x: number, y: number): void {
-    this.effects.fireball(x, y, 110, 0.5);
+  playerHurt(x: number, y: number, danger: Danger): void {
+    const small = danger === 'bolt' || danger === 'orb';
+    this.effects.fireball(x, y, small ? 64 : 110, small ? 0.35 : 0.5);
     this.effects.impact(x, y);
     this.hurtPlayer();
-    this.shake(0.7);
+    this.shake(small ? 0.35 : 0.7);
   }
 
   playerDestroyed(): void {

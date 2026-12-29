@@ -16,6 +16,7 @@ export function ResultMenu({ result, onRestart }: ResultMenuProps) {
     ['Score', result.score.toLocaleString('en-US')],
     ['Enemies destroyed', String(result.kills)],
     ['Wave reached', String(result.wave)],
+    ['Bosses defeated', String(result.bosses)],
   ] as const;
   return (
     <FlightDialog

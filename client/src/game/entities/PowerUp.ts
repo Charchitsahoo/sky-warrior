@@ -20,14 +20,14 @@ export class PowerUp {
     return this.box.y;
   }
 
-  /** Starts just above the screen. */
-  drop(kind: PowerUpKind, x: number): void {
+  /** Starts just above the screen, or where a boss was destroyed. */
+  drop(kind: PowerUpKind, x: number, y: number = -hitbox.height / 2): void {
     this.active = true;
     this.kind = kind;
     this.age = 0;
     this.middle = x;
     this.box.x = x;
-    this.box.y = -hitbox.height / 2;
+    this.box.y = y;
   }
 
   /** Disappears below `bottom`. */

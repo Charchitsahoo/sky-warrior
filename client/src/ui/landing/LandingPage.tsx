@@ -113,8 +113,8 @@ export function LandingPage({ controls, section }: LandingPageProps) {
                   cabinets. There is nothing to download or install.
                 </p>
                 <p>
-                  It is being built one stage at a time. In this version you collect power-ups,
-                  upgrade your gun up to a laser, and call on three special abilities.
+                  It is being built one stage at a time. In this version five kinds of
+                  enemy shoot back, and every fifth wave ends with a boss.
                 </p>
               </div>
             </div>

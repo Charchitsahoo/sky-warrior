@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { PLAYER } from '../../game/config/combat';
 import type { FlightLink } from '../../game/FlightLink';
 import { AbilityBar } from './AbilityBar';
+import { BossBar } from './BossBar';
+import { BossWarning } from './BossWarning';
 import { BuffList } from './BuffList';
 import type { InstrumentHandle } from './instrument';
 import { PickupNote } from './PickupNote';
@@ -39,6 +41,9 @@ export function Hud({ link, inert, onPause }: HudProps) {
   const abilities = useRef<InstrumentHandle>(null);
   const buffs = useRef<InstrumentHandle>(null);
   const pickup = useRef<InstrumentHandle>(null);
+  const bossBar = useRef<InstrumentHandle>(null);
+  const warning = useRef<InstrumentHandle>(null);
+  const mission = useRef<HTMLDivElement>(null);
   const hurt = useRef<HTMLDivElement>(null);
 
   useEffect(
@@ -46,14 +51,15 @@ export function Hud({ link, inert, onPause }: HudProps) {
       link.onTelemetry((now) => {
         speed.current?.show(now.speedKmh);
         altitude.current?.show(now.altitudeFeet);
-        for (const part of [weapons, abilities, buffs, pickup]) part.current?.show(now);
+        for (const part of [weapons, abilities, buffs, pickup, bossBar, warning]) part.current?.show(now);
         hull.current?.style.setProperty('--level', String(now.hull));
         hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
         hurt.current?.style.setProperty('opacity', now.hurt.toFixed(2));
         write(hullText.current, `${Math.round(now.hull * 100)}%`);
         write(score.current, String(now.score).padStart(6, '0'));
         write(kills.current, String(now.kills));
-        write(wave.current, now.wave > 0 ? `Wave ${now.wave}` : BATTLE_NAME);
+        write(wave.current, now.boss?.name ?? (now.wave > 0 ? `Wave ${now.wave}` : BATTLE_NAME));
+        mission.current?.classList.toggle('has-boss', now.boss !== null);
       }),
     [link],
   );
@@ -69,8 +75,10 @@ export function Hud({ link, inert, onPause }: HudProps) {
         </div>
         <BuffList ref={buffs} />
       </div>
-      <div className="hud__mission">
+      <BossWarning ref={warning} />
+      <div ref={mission} className="hud__mission">
         <h1 ref={wave}>{BATTLE_NAME}</h1>
+        <BossBar ref={bossBar} />
         <p>
           <span ref={kills}>0</span> destroyed
         </p>

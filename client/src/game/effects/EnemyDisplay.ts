@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { EffectTexture } from '../backdrop/effectTextures';
 import { SheetKey } from '../config/assets';
-import type { EnemyKind } from '../config/combat';
+import type { EnemyKind } from '../config/enemies';
 import type { EnemyModel } from '../entities/EnemyModel';
 import { CombatTexture } from './combatTextures';
 import type { CombatEffects } from './CombatEffects';
@@ -22,6 +22,8 @@ const LOOKS: Readonly<Record<EnemyKind, Look>> = {
   interceptor: { sheet: SheetKey.Interceptor, flame: 0.34, fall: 0.75 },
   // Its engines are hidden behind the wing.
   bomber: { sheet: SheetKey.Bomber, flame: 0, fall: 1.7 },
+  kamikaze: { sheet: SheetKey.Kamikaze, flame: 0.5, fall: 0.3 },
+  elite: { sheet: SheetKey.Elite, flame: 0.36, fall: 1.1 },
 };
 
 const MAX_BANK = 24;
@@ -40,6 +42,8 @@ export class EnemyDisplay {
   private readonly flame: Phaser.GameObjects.Image;
   /** Lightning while its systems are knocked out. */
   private readonly arcs: Phaser.GameObjects.Image;
+  /** Grows at the muzzle before it shoots, or on the nose of a flying bomb. */
+  private readonly charge: Phaser.GameObjects.Image;
   private readonly bar: Phaser.GameObjects.Rectangle;
   private readonly level: Phaser.GameObjects.Rectangle;
   private readonly sheets: Readonly<Record<EnemyKind, Sheet>>;
@@ -60,6 +64,8 @@ export class EnemyDisplay {
       scout: openSheet(scene, SheetKey.Scout),
       interceptor: openSheet(scene, SheetKey.Interceptor),
       bomber: openSheet(scene, SheetKey.Bomber),
+      kamikaze: openSheet(scene, SheetKey.Kamikaze),
+      elite: openSheet(scene, SheetKey.Elite),
     };
     this.flame = scene.add
       .image(0, 0, EffectTexture.Flame)
@@ -67,6 +73,7 @@ export class EnemyDisplay {
       .setDepth(CombatDepth.Enemies - 0.1);
     this.body = scene.add.image(0, 0, SheetKey.Scout, 0).setDepth(CombatDepth.Enemies);
     this.arcs = scene.add.image(0, 0, CombatTexture.Arc).setDepth(CombatDepth.Enemies + 0.1);
+    this.charge = scene.add.image(0, 0, CombatTexture.Charge).setDepth(CombatDepth.Enemies + 0.2);
     this.bar = scene.add.rectangle(0, 0, 10, BAR_HEIGHT + 3, 0x0a1a30, 0.75);
     this.level = scene.add.rectangle(0, 0, 10, BAR_HEIGHT, 0xffffff).setOrigin(0, 0.5);
     this.bar.setDepth(CombatDepth.Bars);
@@ -91,8 +98,8 @@ export class EnemyDisplay {
 
   hide(): void {
     this.model = null;
-    const { body, flame, arcs, bar, level } = this;
-    for (const part of [body, flame, arcs, bar, level]) part.setVisible(false);
+    const { body, flame, arcs, charge, bar, level } = this;
+    for (const part of [body, flame, arcs, charge, bar, level]) part.setVisible(false);
   }
 
   /** `flash` is false for damage that comes in many small steps. */
@@ -111,6 +118,7 @@ export class EnemyDisplay {
     this.body.setDepth(CombatDepth.Wreck);
     this.flame.setVisible(false);
     this.arcs.setVisible(false);
+    this.charge.setVisible(false);
     this.bar.setVisible(false);
     this.level.setVisible(false);
   }
@@ -130,7 +138,8 @@ export class EnemyDisplay {
       : Phaser.Math.Clamp(-model.vy * 0.17, -MAX_BANK, MAX_BANK);
     const frame = Math.round(middle + (bank / MAX_BANK) * middle);
     const height = (width * sheet.height) / sheet.width;
-    if (!this.falling) this.rotation = Math.atan2(-model.vy, -model.vx) * 0.45;
+    // Counts as moving forward, so an aircraft that only sidesteps does not point downwards.
+    if (!this.falling) this.rotation = Math.atan2(-model.vy, Math.max(-model.vx, 330)) * 0.45;
 
     this.flash = Math.max(0, this.flash - seconds);
     body
@@ -145,8 +154,17 @@ export class EnemyDisplay {
     if (model.disabled) this.flame.setVisible(false);
     else this.drawFlame(model, sheet, frame, height, clock);
     this.drawArcs(model, seconds, still);
+    this.drawCharge(model, clock, still);
     this.drawBar(model, seconds, height);
     if (model.health < 0.5) this.trail(model.x + width * 0.2, model.y, seconds, width * 0.09);
+  }
+
+  private drawCharge(model: EnemyModel, clock: number, still: boolean): void {
+    const { charge, muzzle } = model;
+    this.charge.setVisible(charge > 0);
+    if (charge === 0) return;
+    const size = (12 + 0.24 * model.stats.width * charge) * (still ? 1 : 1 + 0.14 * Math.sin(clock * 50));
+    this.charge.setPosition(muzzle.x, muzzle.y).setDisplaySize(size, size).setRotation(clock * 5);
   }
 
   private drawArcs(model: EnemyModel, seconds: number, still: boolean): void {
@@ -179,7 +197,8 @@ export class EnemyDisplay {
     const x = (nozzle[0] - 0.5) * width;
     const y = (nozzle[1] - 0.5) * height;
     const [cos, sin] = [Math.cos(this.rotation), Math.sin(this.rotation)];
-    const power = Math.min(1.5, -model.vx / model.stats.speed);
+    // An elite also flies backwards, but its engines never go out.
+    const power = Math.min(1.9, Math.max(0.55, -model.vx / model.stats.speed));
     const flicker = 0.92 + 0.08 * Math.sin(clock * 47 + model.stats.width + model.y * 0.02);
     this.flame
       .setVisible(true)

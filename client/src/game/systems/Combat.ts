@@ -1,24 +1,33 @@
-import { ENEMIES, GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
+import type { BossKind } from '../config/bosses';
+import { LANCE } from '../config/bosses';
+import { GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
+import type { ShellStyle } from '../config/enemies';
+import { ENEMIES, ENEMY_FIRE, SHELLS } from '../config/enemies';
 import type { AbilityKind, Barrel, PowerUpKind, Weapon, WeaponLevel } from '../config/powerups';
 import {
   ABILITIES, ABILITY_KINDS, EMP, POWER_UPS, RESUPPLY, SHIELD, STRIKE, TOP_LEVEL, WEAPONS,
 } from '../config/powerups';
+import { BossModel } from '../entities/BossModel';
 import { EnemyModel } from '../entities/EnemyModel';
+import type { Airspace, Foe } from '../entities/Foe';
 import { PlayerHealth } from '../entities/PlayerHealth';
 import { PowerUp } from '../entities/PowerUp';
 import type { Commands } from '../input/ControlSource';
 import type { View } from '../viewport';
+import { ordersFor } from './bossOrders';
 import { Buffs } from './Buffs';
 import type { Box } from './collision';
 import { distanceTo, overlaps } from './collision';
 import { EmpPulse } from './EmpPulse';
+import type { Shell } from './EnemyFire';
+import { EnemyFire } from './EnemyFire';
 import { MachineGun } from './MachineGun';
 import { Magazine } from './Magazine';
-import { MissileStrike, steer } from './MissileStrike';
+import { guide, MissileStrike } from './MissileStrike';
 import { PowerUpDirector } from './PowerUpDirector';
 import type { Missile, Point } from './projectiles';
 import { createBullets, createMissiles, firstHit, launch, move } from './projectiles';
-import type { Spawn } from './WaveDirector';
+import type { BossWarning, EnemySpawn } from './WaveDirector';
 import { WaveDirector } from './WaveDirector';
 
 /** Where the player's aircraft and its weapons are in this frame. */
@@ -28,7 +37,9 @@ export interface Attacker extends Point {
   readonly rails: readonly Point[];
 }
 
-export type Cause = 'bullet' | 'laser' | 'missile' | 'emp' | 'shield' | 'collision';
+export type Cause = 'bullet' | 'laser' | 'missile' | 'emp' | 'shield' | 'collision' | 'chain';
+/** What hurt the player. */
+export type Danger = 'collision' | 'beam' | ShellStyle;
 
 /** Something the player asked for that is not possible now. */
 export interface Refusal {
@@ -49,19 +60,27 @@ export interface Pickup {
 export interface CombatEvents {
   gunFired(barrel: Barrel, strong: boolean): void;
   missileIgnited(missile: Readonly<Missile>): void;
-  bulletHit(x: number, y: number, enemy: EnemyModel): void;
-  laserHit(x: number, y: number, enemy: EnemyModel): void;
+  bulletHit(x: number, y: number, enemy: Foe): void;
+  laserHit(x: number, y: number, enemy: Foe): void;
   missileExploded(x: number, y: number, strike: boolean): void;
   shieldHit(x: number, y: number): void;
   powerUpCollected(powerUp: Readonly<PowerUp>, useful: boolean): void;
   abilityUsed(ability: AbilityKind): void;
-  enemyEntered(enemy: EnemyModel): void;
-  enemyHurt(enemy: EnemyModel, cause: Cause): void;
-  enemyDestroyed(enemy: EnemyModel, cause: Cause): void;
-  enemyLeft(enemy: EnemyModel): void;
-  playerHurt(x: number, y: number): void;
+  enemyEntered(enemy: Foe): void;
+  enemyHurt(enemy: Foe, cause: Cause): void;
+  enemyDestroyed(enemy: Foe, cause: Cause): void;
+  enemyLeft(enemy: Foe): void;
+  shellFired(x: number, y: number, style: ShellStyle): void;
+  /** A shell disappeared without hitting: shot down, burned out, or stopped by a blast. */
+  shellStopped(shell: Readonly<Shell>): void;
+  /** A boss lost a part of its armour and now fights harder. */
+  bossStaggered(boss: BossModel): void;
+  playerHurt(x: number, y: number, danger: Danger): void;
   playerDestroyed(): void;
 }
+
+/** Rewards never start lower than this, so there is time to reach them. */
+const REWARD_HEIGHT = 300;
 
 /** Seconds for which a refusal is shown. */
 const REFUSAL_TIME = 1.5;
@@ -86,14 +105,18 @@ export class Combat {
   };
   readonly buffs = new Buffs();
   readonly pulse = new EmpPulse();
+  readonly fire = new EnemyFire();
   readonly health = new PlayerHealth();
   private readonly events: CombatEvents;
   private readonly director: WaveDirector;
   private readonly supplies: PowerUpDirector;
   private readonly strike = new MissileStrike();
   private readonly body: Box = { x: 0, y: 0, ...PLAYER.hitbox };
+  private readonly core: Box = { x: 0, y: 0, ...PLAYER.core };
   private readonly bubble: Box = { x: 0, y: 0, ...SHIELD.hitbox };
-  private flying: EnemyModel[] = [];
+  private flying: Foe[] = [];
+  private leader: BossModel | null = null;
+  private readonly victories: BossKind[] = [];
   private weaponLevel: WeaponLevel = 1;
   private points = 0;
   private destroyedEnemies = 0;
@@ -112,7 +135,7 @@ export class Combat {
     this.supplies = supplies;
   }
 
-  get enemies(): readonly EnemyModel[] {
+  get enemies(): readonly Foe[] {
     return this.flying;
   }
 
@@ -142,6 +165,20 @@ export class Combat {
     return this.director.wave;
   }
 
+  /** The boss that is fighting now. */
+  get boss(): BossModel | null {
+    return this.leader;
+  }
+
+  /** Set while a boss is announced, before it arrives. */
+  get warning(): BossWarning | null {
+    return this.director.warning;
+  }
+
+  get bossesDefeated(): number {
+    return this.victories.length;
+  }
+
   get pickup(): Pickup | null {
     return this.lastPickup;
   }
@@ -160,15 +197,16 @@ export class Combat {
     const { health } = this;
     this.updateTimers(seconds);
     if (health.destroyed) this.sinceEnd += seconds;
-    this.body.x = this.bubble.x = player.x;
-    this.body.y = this.bubble.y = player.y;
+    this.body.x = this.core.x = this.bubble.x = player.x;
+    this.body.y = this.core.y = this.bubble.y = player.y;
 
     this.moveProjectiles(view, seconds);
     const { lanes } = WAVES;
-    const limits = { top: view.height * lanes.top, bottom: view.height * lanes.bottom };
-    for (const enemy of this.flying) {
-      enemy.advance(seconds, health.destroyed ? null : player, limits);
-    }
+    const space = { top: view.height * lanes.top, bottom: view.height * lanes.bottom, right: view.width };
+    const target = health.destroyed ? null : player;
+    for (const enemy of this.flying) enemy.advance(seconds, target, space);
+    this.fire.update(view, seconds, target, (shell) => this.events.shellStopped(shell));
+    if (target) this.shootAtPlayer(target, space, seconds);
     for (const powerUp of this.powerUps) powerUp.update(seconds, view.height);
 
     this.fireGun(commands.fire && !health.destroyed, player, view, seconds);
@@ -186,9 +224,16 @@ export class Combat {
       enemy.disable(EMP.disable);
       this.damage(enemy, EMP.damage, 'emp');
     });
+    // The shock wave and the shield also stop everything that enemies have fired.
+    if (this.pulse.active) this.stopShells({ x: this.pulse.x, y: this.pulse.y, width: 0, height: 0 }, this.pulse.radius);
     if (!health.destroyed) {
-      if (this.buffs.active('shield')) this.pushWithShield();
-      else this.collide();
+      if (this.buffs.active('shield')) {
+        this.stopShells(this.bubble);
+        this.pushWithShield();
+      } else {
+        this.collide();
+        this.takeFire();
+      }
     }
     if (!health.destroyed) this.collect();
     this.removeEnemies();
@@ -197,10 +242,11 @@ export class Combat {
       this.sendSupplies(view, seconds);
       const place = {
         x: player.x / view.width,
-        y: (player.y - limits.top) / (limits.bottom - limits.top),
+        y: (player.y - space.top) / (space.bottom - space.top),
       };
       for (const spawn of this.director.update(seconds, this.flying.length, place)) {
-        this.enter(spawn, view, limits);
+        if ('boss' in spawn) this.enterBoss(new BossModel(spawn.boss, spawn.tier, space));
+        else this.enter(spawn, space);
       }
     }
   }
@@ -220,6 +266,54 @@ export class Combat {
   private refuse(what: Refusal['what'], why: Refusal['why']): void {
     this.lastRefusal = { what, why };
     this.refusalTime = REFUSAL_TIME;
+  }
+
+  /** Every enemy that is ready fires, and a boss goes on with its attacks. */
+  private shootAtPlayer(target: Point, space: Airspace, seconds: number): void {
+    const { fire, shells } = this.director.aggression;
+    for (const enemy of this.flying) {
+      if (enemy instanceof BossModel) {
+        const orders = ordersFor(enemy, this.fire, target, space, {
+          fired: (at, style) => this.events.shellFired(at.x, at.y, style),
+          launched: (drone) => this.add(drone),
+        });
+        enemy.act(seconds, orders);
+      } else if (enemy instanceof EnemyModel) {
+        const { muzzle } = enemy;
+        const ready = !enemy.disabled && muzzle.x < space.right && muzzle.x - target.x > ENEMY_FIRE.closest;
+        enemy.gun?.update(seconds, ready, fire, (volley) => {
+          this.fire.fire(muzzle, volley, target, shells, ENEMY_FIRE.lead - enemy.vx);
+          this.events.shellFired(muzzle.x, muzzle.y, volley.style);
+        });
+      }
+    }
+  }
+
+  private stopShells(box: Readonly<Box>, reach = 12): void {
+    this.fire.stopNear(box, reach, (shell) => this.events.shellStopped(shell));
+  }
+
+  /** Shells and the beam of a boss. */
+  private takeFire(): void {
+    if (this.health.protected) return;
+    const { core, leader } = this;
+    const danger = leader?.danger;
+    if (leader && danger?.burning) {
+      const from = leader.gun('nose');
+      const level = Math.abs(core.y - from.y) * 2 < LANCE.height + core.height;
+      if (level && core.x - core.width / 2 < from.x) {
+        this.hurt(LANCE.damage, core.x + core.width / 2, from.y, 'beam');
+        return;
+      }
+    }
+    const shell = this.fire.hit(core);
+    if (shell) this.hurt(SHELLS[shell.style].damage, shell.x, shell.y, shell.style, PLAYER.safeTimeShell);
+  }
+
+  private hurt(amount: number, x: number, y: number, danger: Danger, safeTime?: number): void {
+    const result = this.health.hit(amount, safeTime);
+    if (result === 'destroyed') this.events.playerDestroyed();
+    else if (result === 'hurt') this.events.playerHurt(x, y, danger);
   }
 
   private fireGun(trigger: boolean, player: Attacker, view: View, seconds: number): void {
@@ -250,6 +344,7 @@ export class Combat {
   private burn(damage: number, height: number, player: Attacker, view: View): void {
     const nose = player.guns[2];
     if (!nose) return;
+    this.fire.burn(nose, height, view.width, (shell) => this.events.shellStopped(shell));
     for (const enemy of this.flying) {
       const { box } = enemy;
       const front = Math.max(nose.x, box.x - box.width / 2);
@@ -296,38 +391,22 @@ export class Combat {
     }
     for (const missile of this.missiles) {
       if (!missile.active) continue;
-      const falling = !missile.strike && missile.age < MISSILE.dropTime;
-      if (missile.strike) {
-        steer(missile, this.flying, this.missiles, view.width, seconds);
-      } else if (falling && missile.age + seconds >= MISSILE.dropTime) {
-        missile.vx = MISSILE.startSpeed;
-        this.events.missileIgnited(missile);
-      } else if (!falling) {
-        missile.vx = Math.min(MISSILE.topSpeed, missile.vx + MISSILE.acceleration * seconds);
-        const climb = this.guide(missile);
-        missile.vy += (climb - missile.vy) * (1 - Math.exp(-7 * seconds));
-      }
+      guide(missile, this.flying, this.missiles, view.width, seconds, () =>
+        this.events.missileIgnited(missile),
+      );
       move(missile, view, seconds);
     }
-  }
-
-  /** The missile flies forward and only drifts towards what is already ahead of it. */
-  private guide(missile: Readonly<Missile>): number {
-    let nearest = Infinity;
-    let climb = 0;
-    for (const enemy of this.flying) {
-      const ahead = enemy.x - missile.x;
-      const side = enemy.y - missile.y;
-      if (ahead <= 0 || Math.abs(side) > 150 || ahead >= nearest) continue;
-      nearest = ahead;
-      climb = Math.min(Math.max(side * 6, -MISSILE.guidance), MISSILE.guidance);
-    }
-    return climb;
   }
 
   private hitWithBullets(): void {
     for (const bullet of this.bullets) {
       if (!bullet.active) continue;
+      const rocket = this.fire.shootDown(bullet);
+      if (rocket) {
+        bullet.active = false;
+        this.events.shellStopped(rocket);
+        continue;
+      }
       const hit = firstHit(bullet, this.flying);
       if (!hit) continue;
       bullet.active = false;
@@ -344,6 +423,7 @@ export class Combat {
       const { damage, blastRadius, blastDamage } = missile.strike ? STRIKE : MISSILE;
       missile.active = false;
       this.events.missileExploded(hit.x, hit.y, missile.strike);
+      this.stopShells({ x: hit.x, y: hit.y, width: 0, height: 0 }, blastRadius);
       this.damage(hit.enemy, damage, 'missile');
       for (const enemy of this.flying) {
         const near = distanceTo(enemy.box, hit) <= blastRadius;
@@ -366,13 +446,15 @@ export class Combat {
   private collide(): void {
     for (const enemy of this.flying) {
       if (enemy.destroyed || this.health.protected || !overlaps(this.body, enemy.box)) continue;
-      const result = this.health.hit(enemy.stats.ram);
+      const { box } = enemy;
+      // For a large boss, this is the nearest point of its hull and not its middle.
+      const nearest = (at: number, middle: number, size: number): number =>
+        Math.min(Math.max(at, middle - size / 2), middle + size / 2);
+      const x = nearest(this.body.x, box.x, box.width);
+      const y = nearest(this.body.y, box.y, box.height);
+      this.hurt(enemy.stats.ram, (x + this.body.x) / 2, (y + this.body.y) / 2, 'collision');
       this.damage(enemy, PLAYER.ram, 'collision');
-      if (result === 'destroyed') {
-        this.events.playerDestroyed();
-        return;
-      }
-      this.events.playerHurt((enemy.x + this.body.x) / 2, (enemy.y + this.body.y) / 2);
+      if (this.health.destroyed) return;
     }
   }
 
@@ -418,20 +500,54 @@ export class Combat {
 
     if (this.wave < this.suppliedWave + RESUPPLY.waves + 1) return;
     this.suppliedWave = this.wave - 1;
+    this.resupply();
+  }
+
+  private resupply(): void {
     for (const kind of ABILITY_KINDS) this.abilities[kind].add();
     this.rack.add(RESUPPLY.missiles);
   }
 
   /** The only place that damages enemies and counts points, so each one counts once. */
-  private damage(enemy: EnemyModel, amount: number, cause: Cause): void {
+  private damage(enemy: Foe, amount: number, cause: Cause): void {
     if (enemy.destroyed) return;
+    const boss = enemy instanceof BossModel ? enemy : null;
+    const phase = boss?.phase;
     if (!enemy.damage(amount)) {
       this.events.enemyHurt(enemy, cause);
+      if (boss && boss.phase !== phase) {
+        this.clearSky();
+        this.events.bossStaggered(boss);
+      }
       return;
     }
     this.points += enemy.stats.score;
     this.destroyedEnemies += 1;
     this.events.enemyDestroyed(enemy, cause);
+    if (boss) this.winAgainst(boss);
+  }
+
+  private clearSky(): void {
+    this.fire.stopAll((shell) => this.events.shellStopped(shell));
+  }
+
+  /** Everyone who fought beside the boss goes down with it, and the player is rewarded. */
+  private winAgainst(boss: BossModel): void {
+    this.leader = null;
+    this.victories.push(boss.kind);
+    this.clearSky();
+    for (const other of this.flying) this.damage(other, Infinity, 'chain');
+    this.health.protect(PLAYER.safeTime * 2);
+
+    const rewards: PowerUpKind[] = [
+      this.weaponLevel < TOP_LEVEL ? 'weapon' : 'double',
+      this.health.level < 1 ? 'health' : 'score',
+    ];
+    rewards.forEach((kind, i) => {
+      const free = this.powerUps.find(({ active }) => !active);
+      free?.drop(kind, boss.box.x - 90 - i * 190, Math.min(boss.box.y, REWARD_HEIGHT));
+    });
+    this.resupply();
   }
 
   private removeEnemies(): void {
@@ -443,13 +559,21 @@ export class Combat {
     if (remaining.length !== this.flying.length) this.flying = remaining;
   }
 
-  private enter(spawn: Spawn, view: View, limits: { top: number; bottom: number }): void {
+  private enterBoss(boss: BossModel): void {
+    this.leader = boss;
+    this.add(boss);
+  }
+
+  private enter(spawn: EnemySpawn, space: Airspace): void {
     const { width, hitbox } = ENEMIES[spawn.kind];
-    const height = (at: number): number => limits.top + at * (limits.bottom - limits.top);
-    const box: Box = { x: view.width + width / 2 + 30, y: height(spawn.height), ...hitbox };
+    const height = (at: number): number => space.top + at * (space.bottom - space.top);
+    const box: Box = { x: space.right + width / 2 + 30, y: height(spawn.height), ...hitbox };
     // Queue up behind anyone who is entering at the same height.
     while (this.flying.some((other) => overlaps(box, other.box))) box.x += width;
-    const enemy = new EnemyModel({ ...spawn, x: box.x, y: box.y, goal: height(spawn.goal) });
+    this.add(new EnemyModel({ ...spawn, x: box.x, y: box.y, goal: height(spawn.goal) }));
+  }
+
+  private add(enemy: Foe): void {
     this.flying.push(enemy);
     this.events.enemyEntered(enemy);
   }

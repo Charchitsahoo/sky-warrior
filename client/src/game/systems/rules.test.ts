@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { EnemyKind } from '../config/combat';
-import { ENEMIES, GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
+import { GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
+import type { EnemyKind } from '../config/enemies';
+import { ENEMIES } from '../config/enemies';
 import { WEAPONS } from '../config/powerups';
 import type { Course } from '../entities/EnemyModel';
 import { EnemyModel } from '../entities/EnemyModel';
@@ -8,6 +9,7 @@ import { PlayerHealth } from '../entities/PlayerHealth';
 import { overlaps, pathHits } from './collision';
 import { MachineGun } from './MachineGun';
 import { Magazine } from './Magazine';
+import type { EnemySpawn } from './WaveDirector';
 import { clearOf, planWave, WaveDirector } from './WaveDirector';
 
 /** Random numbers that are the same in every run. */
@@ -106,7 +108,7 @@ describe('collisions', () => {
 });
 
 describe('EnemyModel', () => {
-  const LIMITS = { top: 80, bottom: 640 };
+  const LIMITS = { top: 80, bottom: 640, right: 1280 };
   const enemy = (values: Partial<Course> = {}): EnemyModel =>
     new EnemyModel({
       kind: 'scout', pattern: 'straight', x: 1300, y: 300, goal: 300, pace: 1, phase: 0, toughness: 1,
@@ -120,7 +122,7 @@ describe('EnemyModel', () => {
     for (let i = 0; i < seconds * 60; i++) model.advance(1 / 60, target, LIMITS);
   };
 
-  it.each(['straight', 'weave', 'cross', 'hunt'] as const)('crosses the screen with "%s"', (pattern) => {
+  it.each(['straight', 'weave', 'cross', 'zigzag', 'hunt'] as const)('crosses the screen with "%s"', (pattern) => {
     const model = enemy({ pattern, goal: 500 });
     let [top, bottom] = [Infinity, -Infinity];
     for (let i = 0; i < 6 * 60; i++) {
@@ -136,7 +138,7 @@ describe('EnemyModel', () => {
   });
 
   it('hunts the player, and gives up after passing', () => {
-    const model = enemy({ kind: 'interceptor', pattern: 'hunt', y: 200 });
+    const model = enemy({ kind: 'kamikaze', pattern: 'hunt', y: 200 });
     fly(model, 1.5, { x: 300, y: 500 });
     expect(model.y).toBeGreaterThan(330);
     const passed = enemy({ pattern: 'hunt', x: 100 });
@@ -151,8 +153,13 @@ describe('EnemyModel', () => {
     ]);
   });
 
-  it('has three kinds with different health', () => {
-    expect(new Set(Object.values(ENEMIES).map(({ health }) => health)).size).toBe(3);
+  it('has five kinds, all different in what they can take, how fast they are and what they give', () => {
+    const kinds = Object.values(ENEMIES);
+    expect(kinds).toHaveLength(5);
+    for (const value of ['health', 'speed', 'score', 'width'] as const) {
+      expect(new Set(kinds.map((stats) => stats[value])).size).toBeGreaterThanOrEqual(value === 'speed' ? 4 : 5);
+    }
+    expect(new Set(kinds.map(({ gunnery }) => JSON.stringify(gunnery))).size).toBe(5);
   });
 });
 
@@ -173,29 +180,33 @@ describe('PlayerHealth', () => {
 });
 
 describe('waves', () => {
+  const enemies = (wave: number, seed: number): EnemySpawn[] =>
+    planWave(wave, seeded(seed)).filter((spawn) => 'kind' in spawn);
   const threat = (wave: number, seed: number): number =>
-    planWave(wave, seeded(seed)).reduce((sum, { kind }) => sum + ENEMIES[kind].threat, 0);
+    enemies(wave, seed).reduce((sum, { kind }) => sum + ENEMIES[kind].threat, 0);
 
   it('get harder: more threat, faster enemies, and new kinds', () => {
     const average = (wave: number): number => {
       const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
       return seeds.reduce((sum, seed) => sum + threat(wave, seed), 0) / seeds.length;
     };
-    const levels = [1, 3, 6, 10].map(average);
+    const levels = [1, 3, 6, 11].map(average);
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
 
     const kinds = (wave: number): Set<EnemyKind> =>
-      new Set(planWave(wave, seeded(3)).map(({ kind }) => kind));
+      new Set(enemies(wave, 3).map(({ kind }) => kind));
     expect(kinds(1)).toEqual(new Set(['scout']));
     expect(kinds(2).has('interceptor')).toBe(true);
+    expect(kinds(3).has('kamikaze')).toBe(true);
     expect(kinds(4).has('bomber')).toBe(true);
-    expect(planWave(8, seeded(1))[0]?.pace).toBeGreaterThan(1.2);
-    expect(planWave(99, seeded(1))[0]?.pace).toBe(WAVES.topSpeedFactor);
+    expect(kinds(6).has('elite')).toBe(true);
+    expect(enemies(8, 1)[0]?.pace).toBeGreaterThan(1.2);
+    expect(enemies(99, 1)[0]?.pace).toBe(WAVES.topSpeedFactor);
   });
 
   it('keep every enemy inside the sky', () => {
     for (let wave = 1; wave < 25; wave++) {
-      for (const { height, goal } of planWave(wave, seeded(wave * 7))) {
+      for (const { height, goal } of enemies(wave, wave * 7)) {
         expect(height).toBeGreaterThanOrEqual(0);
         expect(height).toBeLessThanOrEqual(1);
         expect(goal).toBeGreaterThan(-0.2);

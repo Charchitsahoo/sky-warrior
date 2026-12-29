@@ -99,6 +99,11 @@
   text-transform: uppercase;
 }
 
+/* During a boss battle, its health takes the place of the counter. */
+.hud__mission.has-boss > p {
+  display: none;
+}
+
 .hud__score {
   grid-area: score;
   justify-self: end;

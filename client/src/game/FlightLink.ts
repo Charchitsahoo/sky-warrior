@@ -3,6 +3,15 @@ import type { AbilityKind, BuffKind, WeaponLevel } from './config/powerups';
 import type { Pickup, Refusal } from './systems/Combat';
 import type { GunStatus } from './systems/MachineGun';
 
+export interface BossStatus {
+  name: string;
+  /** From 0 to 1. */
+  health: number;
+  /** Where the next, harder phases begin, as shares of the health. */
+  marks: readonly number[];
+  entering: boolean;
+}
+
 /** What the instruments show. */
 export interface Telemetry {
   speedKmh: number;
@@ -16,6 +25,10 @@ export interface Telemetry {
   kills: number;
   /** 0 until the first enemies appear. */
   wave: number;
+  /** The boss that is fighting now. */
+  boss: BossStatus | null;
+  /** The boss that is announced now. */
+  warning: { name: string; title: string } | null;
   level: WeaponLevel;
   gun: GunStatus;
   /** Temperature of the gun from 0 to 1. */
@@ -38,6 +51,7 @@ export interface FlightResult {
   score: number;
   kills: number;
   wave: number;
+  bosses: number;
 }
 
 /**

@@ -33,11 +33,12 @@ export class PlayerHealth {
     if (!this.destroyed) this.points = Math.min(PLAYER.health, this.points + amount);
   }
 
-  hit(damage: number): HitResult {
+  /** `safeTime` is how long nothing else can hurt the player after it. */
+  hit(damage: number, safeTime: number = PLAYER.safeTime): HitResult {
     if (this.destroyed || this.protected) return 'ignored';
     this.points = Math.max(0, this.points - damage);
     if (this.destroyed) return 'destroyed';
-    this.safe = PLAYER.safeTime;
+    this.safe = safeTime;
     return 'hurt';
   }
 }

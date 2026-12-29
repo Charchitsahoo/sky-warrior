@@ -1,4 +1,4 @@
-import type { EnemyModel } from '../entities/EnemyModel';
+import type { Foe } from '../entities/Foe';
 import type { View } from '../viewport';
 import { pathHits } from './collision';
 
@@ -30,17 +30,17 @@ export interface Bullet extends Projectile {
 export interface Missile extends Projectile {
   /** Part of a missile strike: it turns towards its target from any side. */
   strike: boolean;
-  target: EnemyModel | null;
+  target: Foe | null;
 }
 
 export interface Hit extends Point {
-  readonly enemy: EnemyModel;
+  readonly enemy: Foe;
 }
 
 /** Projectiles live a little beyond the edges of the screen. */
 export const OUTSIDE = 60;
 
-const blank = (): Projectile => ({
+export const blank = (): Projectile => ({
   active: false, x: 0, y: 0, lastX: 0, lastY: 0, startX: 0, startY: 0, vx: 0, vy: 0, age: 0,
 });
 
@@ -70,8 +70,8 @@ export function move(shot: Projectile, view: View, seconds: number): void {
 }
 
 /** The first enemy on the path of a projectile, and where it is hit. */
-export function firstHit(shot: Readonly<Projectile>, enemies: readonly EnemyModel[]): Hit | null {
-  let found: EnemyModel | null = null;
+export function firstHit(shot: Readonly<Projectile>, enemies: readonly Foe[]): Hit | null {
+  let found: Foe | null = null;
   let first = Infinity;
   for (const enemy of enemies) {
     if (enemy.destroyed) continue;

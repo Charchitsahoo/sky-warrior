@@ -56,7 +56,7 @@ await studio.exportAircraft('flight', {
 await studio.exportCombat();
 ```
 
-The enemy models are in `tools/art-studio/src/enemies.js` and the fireball is in
+The enemy models are in `tools/art-studio/src/enemies.js`, the bosses in `bosses.js`, and the fireball is in
 `explosion.js`. The power-ups are in `powerups.js`; each kind has its own outline, so nobody
 has to tell them apart by colour. Every combat picture holds several frames; `sheets.json` describes them.
 
@@ -73,6 +73,7 @@ has to tell them apart by colour. Every combat picture holds several frames; `sh
 | One aircraft picture | 55 KB |
 | One background layer | 270 KB |
 | One enemy with all bank angles | 100 KB |
+| One boss with all bank angles | 150 KB |
 | All power-ups | 120 KB |
 | The fireball | 230 KB |
 | One sound effect | 60 KB |

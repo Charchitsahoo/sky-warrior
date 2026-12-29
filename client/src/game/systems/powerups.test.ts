@@ -1,25 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMIES, MISSILE, PLAYER } from '../config/combat';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MISSILE, PLAYER } from '../config/combat';
+import { ENEMIES } from '../config/enemies';
 import type { AbilityKind, PowerUpKind, WeaponLevel } from '../config/powerups';
 import {
   ABILITIES, ABILITY_KINDS, EMP, POWER_UP_KINDS, POWER_UPS, RESUPPLY, SHIELD, STRIKE, WEAPONS,
 } from '../config/powerups';
-import type { EnemyModel } from '../entities/EnemyModel';
+import type { Foe } from '../entities/Foe';
 import { PowerUp } from '../entities/PowerUp';
 import type { Commands } from '../input/ControlSource';
 import { NO_COMMANDS as IDLE } from '../input/ControlSource';
 import { Buffs } from './Buffs';
-import type { Attacker, CombatEvents } from './Combat';
+import type { Attacker } from './Combat';
 import { Combat } from './Combat';
 import { PowerUpDirector } from './PowerUpDirector';
-import type { Spawn } from './WaveDirector';
-import { WaveDirector } from './WaveDirector';
+import type { FakeEvents } from './testKit';
+import { fakeEvents, Script, seeded, STEP, VIEW } from './testKit';
+import type { EnemySpawn } from './WaveDirector';
 
-const VIEW = { width: 1280, height: 720, zoom: 1 };
 const FIRE: Commands = { ...IDLE, fire: true };
-const STEP = 1 / 60;
-/** Height of the player on the scale of `Spawn`. */
-const LEVEL = 0.561;
 
 const player: Attacker = {
   x: 300,
@@ -27,32 +25,6 @@ const player: Attacker = {
   guns: [{ x: 340, y: 368 }, { x: 334, y: 351 }, { x: 396, y: 361 }],
   rails: [{ x: 252, y: 387 }, { x: 286, y: 378 }],
 };
-
-function seeded(seed: number): () => number {
-  let state = seed;
-  return () => (state = (state * 16807) % 2147483647) / 2147483647;
-}
-
-class Script extends WaveDirector {
-  private current = 1;
-  private waiting: Spawn[];
-  constructor(spawns: Partial<Spawn>[]) {
-    super();
-    this.waiting = spawns.map((spawn) => ({
-      kind: 'scout', pattern: 'straight', height: LEVEL, goal: LEVEL, phase: 0, pace: 1, toughness: 1,
-      ...spawn,
-    }));
-  }
-  override get wave(): number {
-    return this.current;
-  }
-  override set wave(wave: number) {
-    this.current = wave;
-  }
-  override update(): Spawn[] {
-    return this.waiting.splice(0);
-  }
-}
 
 /** Drops exactly the power-ups of a test. */
 class Supplies extends PowerUpDirector {
@@ -63,20 +35,15 @@ class Supplies extends PowerUpDirector {
   }
 }
 
-let events: { [Name in keyof CombatEvents]: ReturnType<typeof vi.fn<CombatEvents[Name]>> };
+let events: FakeEvents;
 let supplies: Supplies;
 
 beforeEach(() => {
   supplies = new Supplies();
-  events = {
-    gunFired: vi.fn(), missileIgnited: vi.fn(), bulletHit: vi.fn(), missileExploded: vi.fn(),
-    laserHit: vi.fn(), shieldHit: vi.fn(), powerUpCollected: vi.fn(), abilityUsed: vi.fn(),
-    enemyEntered: vi.fn(), enemyHurt: vi.fn(), enemyDestroyed: vi.fn(), enemyLeft: vi.fn(),
-    playerHurt: vi.fn(), playerDestroyed: vi.fn(),
-  };
+  events = fakeEvents();
 });
 
-const battle = (...spawns: Partial<Spawn>[]): Combat =>
+const battle = (...spawns: Partial<EnemySpawn>[]): Combat =>
   new Combat(events, new Script(spawns), supplies);
 
 function run(combat: Combat, commands: Commands, seconds: number, attacker = player): void {
@@ -102,7 +69,7 @@ function raise(combat: Combat, level: WeaponLevel): void {
   while (combat.level < level) collect(combat, 'weapon');
 }
 
-const enemyOf = (combat: Combat): EnemyModel => {
+const enemyOf = (combat: Combat): Foe => {
   const [enemy] = combat.enemies;
   if (!enemy) throw new Error('No enemy');
   return enemy;
@@ -252,7 +219,7 @@ describe('weapon levels', () => {
     const combat = battle({}, { kind: 'interceptor' }, { height: 0.1 });
     raise(combat, 4);
     run(combat, IDLE, 2.1);
-    const [front, second, above] = combat.enemies as [EnemyModel, EnemyModel, EnemyModel];
+    const [front, second, above] = combat.enemies as [Foe, Foe, Foe];
     expect(combat.beaming).toBe(false);
     run(combat, FIRE, STEP);
     expect(combat.beaming).toBe(true);
@@ -343,12 +310,12 @@ describe('special abilities', () => {
 
   it('EMP damages and disables everyone near the player, once', () => {
     const combat = battle(
-      { kind: 'interceptor', pattern: 'hunt', height: 0.4 },
+      { kind: 'interceptor', pattern: 'hunt', height: 0.4, pace: 0.82 },
       { height: 0.8, pace: 1.2 },
       { kind: 'bomber', height: 0.1 },
     );
     run(combat, IDLE, 2.3);
-    const [hunter, scout, bomber] = combat.enemies as [EnemyModel, EnemyModel, EnemyModel];
+    const [hunter, scout, bomber] = combat.enemies as [Foe, Foe, Foe];
     expect(Math.hypot(bomber.x - player.x, bomber.y - player.y)).toBeGreaterThan(EMP.radius + 200);
     use(combat, 'emp');
     expect(combat.pulse.active).toBe(true);

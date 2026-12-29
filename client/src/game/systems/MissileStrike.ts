@@ -1,6 +1,6 @@
 import { MISSILE } from '../config/combat';
 import { STRIKE } from '../config/powerups';
-import type { EnemyModel } from '../entities/EnemyModel';
+import type { Foe } from '../entities/Foe';
 import type { Missile, Point } from './projectiles';
 import { launch } from './projectiles';
 
@@ -43,10 +43,45 @@ export class MissileStrike {
   }
 }
 
-/** Turns a missile towards its target. It finds a new one when that is gone. */
-export function steer(
+/** Moves a missile on: it falls clear of the wing, ignites, and then flies on its own. */
+export function guide(
   missile: Missile,
-  enemies: readonly EnemyModel[],
+  enemies: readonly Foe[],
+  missiles: readonly Missile[],
+  width: number,
+  seconds: number,
+  ignited: () => void,
+): void {
+  if (missile.strike) return steer(missile, enemies, missiles, width, seconds);
+  if (missile.age >= MISSILE.dropTime) {
+    missile.vx = Math.min(MISSILE.topSpeed, missile.vx + MISSILE.acceleration * seconds);
+    missile.vy += (driftOf(missile, enemies) - missile.vy) * (1 - Math.exp(-7 * seconds));
+  } else if (missile.age + seconds >= MISSILE.dropTime) {
+    missile.vx = MISSILE.startSpeed;
+    ignited();
+  }
+}
+
+/** An ordinary missile flies forward and only drifts towards what is already ahead of it. */
+function driftOf(missile: Readonly<Missile>, enemies: readonly Foe[]): number {
+  let nearest = Infinity;
+  let climb = 0;
+  for (const { box } of enemies) {
+    const ahead = box.x - missile.x;
+    // Large targets do not need to be hit in the middle.
+    const away = box.y - missile.y;
+    const side = Math.sign(away) * Math.max(0, Math.abs(away) - box.height * 0.3);
+    if (ahead <= 0 || Math.abs(side) > 150 || ahead >= nearest) continue;
+    nearest = ahead;
+    climb = Math.min(Math.max(side * 6, -MISSILE.guidance), MISSILE.guidance);
+  }
+  return climb;
+}
+
+/** Turns a missile towards its target. It finds a new one when that is gone. */
+function steer(
+  missile: Missile,
+  enemies: readonly Foe[],
   missiles: readonly Missile[],
   width: number,
   seconds: number,
@@ -62,7 +97,7 @@ export function steer(
   );
   const heading = Math.atan2(missile.vy, missile.vx);
   const wanted = missile.target
-    ? Math.atan2(missile.target.y - missile.y, missile.target.x - missile.x)
+    ? Math.atan2(missile.target.box.y - missile.y, missile.target.box.x - missile.x)
     : 0;
   const difference = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
   // Turns harder with time, so it can never circle around an enemy for ever.
@@ -75,11 +110,11 @@ export function steer(
 /** The nearest enemy that the other missiles will not destroy already. */
 function chooseTarget(
   missile: Readonly<Missile>,
-  enemies: readonly EnemyModel[],
+  enemies: readonly Foe[],
   missiles: readonly Missile[],
   width: number,
-): EnemyModel | null {
-  let best: EnemyModel | null = null;
+): Foe | null {
+  let best: Foe | null = null;
   let lowest = Infinity;
   for (const enemy of enemies) {
     if (enemy.destroyed || enemy.x > width + 100) continue;

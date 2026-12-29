@@ -7,6 +7,13 @@ import { openSheet } from './sheets';
 
 /** Drawing order. The player's aircraft is at 30. */
 export const CombatDepth = {
+  /** In front of the sky, but behind the sun, which stays bright. */
+  Gloom: 1.5,
+  /** Behind the clouds in front, but in front of the mountains. */
+  Distant: 11,
+  DangerLine: 25.1,
+  /** Behind the smoke, so that it burns visibly. */
+  Boss: 25.5,
   Smoke: 26,
   Wreck: 27,
   Enemies: 28,
@@ -20,6 +27,8 @@ export const CombatDepth = {
   Sparks: 36,
   Light: 37,
   PowerUps: 37.5,
+  /** Nothing covers a shell, because everything that can hurt must be visible. */
+  Shells: 37.8,
   Bars: 38,
 } as const;
 
@@ -80,7 +89,7 @@ export class CombatEffects {
       texture: EffectTexture.Glow, depth: CombatDepth.Light, count: 16, blend: add,
     });
     this.glints = new ParticlePool(scene, { texture: Glint, depth: CombatDepth.PowerUps, count: 48 });
-    this.fireballs = Array.from({ length: 14 }, () => ({
+    this.fireballs = Array.from({ length: 26 }, () => ({
       image: scene.add
         .image(0, 0, SheetKey.Explosion, 0)
         .setDepth(CombatDepth.Fireballs)
@@ -143,9 +152,9 @@ export class CombatEffects {
     });
   }
 
-  flame(x: number, y: number, size: number): void {
+  flame(x: number, y: number, size: number, vx = WIND): void {
     this.fire.emit({
-      x, y, vx: WIND + vary(40), vy: -20 + vary(40),
+      x, y, vx: vx + vary(40), vy: -20 + vary(40),
       life: 0.22 + Math.random() * 0.2, from: size, to: size * 0.35,
     });
   }
@@ -231,6 +240,34 @@ export class CombatEffects {
     this.rings.emit({ x, y, vx: WIND * 0.6, vy: 0, life: 0.38, from: 40, to: 370, alpha: 0.8 });
     this.spray(x, y, this.rich ? 22 : 9, 760, { size: 4.6 });
     this.cloud(x, y, this.rich ? 9 : 4, 60, 'dark');
+  }
+
+  /** A boss is gone: a flash, several shock waves, a wall of fire and a rain of wreckage. */
+  annihilate(x: number, y: number, size: number, still: boolean): void {
+    // Reduced motion: no flash that fills the screen.
+    if (!still) this.light(x, y, size * 5.5, 0.6, 0xffffff);
+    this.light(x, y, size * 3, 0.9, 0xffa860);
+    for (const [grow, life] of [[1.5, 0.55], [2.4, 0.8], [3.4, 1.15]] as const) this.ring(x, y, size * grow, life, 0xfff0d6);
+    this.fireball(x, y, size * 0.95, 1.5, WIND * 0.4, -20);
+    const count = this.rich ? 9 : 5;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+      this.fireball(x + dx * size * 0.32, y + dy * size * 0.2, size * (0.3 + Math.random() * 0.25), 1 + Math.random() * 0.5, dx * 130 + WIND * 0.5, dy * 100);
+    }
+    for (const share of [-0.3, 0, 0.3]) this.breakUp(x + size * share, y, size * 0.5, share * 500, -90);
+    this.spray(x, y, this.rich ? 40 : 16, 1050, { size: 5.5 });
+    this.cloud(x, y, this.rich ? 16 : 7, size * 0.32, 'dark');
+  }
+
+  /** A shell is stopped before it hits anything. */
+  fizzle(x: number, y: number): void {
+    this.glints.emit({ x, y, vx: WIND * 0.4 + vary(50), vy: vary(50), life: 0.4, from: 26, to: 6, tint: 0xff8ac4, spin: vary(5) });
+  }
+
+  /** The flash of an enemy gun. */
+  enemyMuzzle(x: number, y: number): void {
+    this.light(x, y, 74, 0.09, 0xff7ab8);
   }
 
   /** An aircraft breaks up. `size` is its width. */

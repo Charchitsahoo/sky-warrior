@@ -144,7 +144,7 @@ describe('Quick battle', () => {
   };
   const NOW: Telemetry = {
     speedKmh: 900, altitudeFeet: 26_000, hull: 1, hurt: 0, score: 0, kills: 0, wave: 0,
-    level: 1, gun: 'ready', heat: 0, missiles: 8, missileReady: 1, pickup: null, refusal: null,
+    boss: null, warning: null, level: 1, gun: 'ready', heat: 0, missiles: 8, missileReady: 1, pickup: null, refusal: null,
     buffs: { shield: { left: 0, share: 0 }, rapid: { left: 0, share: 0 }, double: { left: 0, share: 0 } },
     abilities: {
       strike: { left: 2, readiness: 1, waiting: 0 },
@@ -193,6 +193,30 @@ describe('Quick battle', () => {
     expect(host.querySelector('[role="status"].weapons__warning')?.textContent).toBe('No missiles left');
     link().report(NOW);
     expect(host.querySelector('.weapons__warning')?.textContent).toBe('');
+  });
+
+  it('announces a boss, and shows its name and health until it is gone', async () => {
+    await openAt('#/play');
+    const bar = (): HTMLElement | null => host.querySelector('[role="meter"].boss-bar');
+    const report = (values: Partial<Telemetry>): Promise<void> =>
+      act(async () => link().report({ ...NOW, wave: 5, ...values }));
+    await report({});
+    expect(host.querySelector('.boss-warning')).toBeNull();
+    expect(bar()?.hidden).toBe(true);
+
+    await report({ warning: { name: 'Ironclad', title: 'Flying fortress' } });
+    expect(host.querySelector('[role="alert"].boss-warning')?.textContent).toContain('Ironclad');
+
+    const boss = { name: 'Ironclad', health: 0.5, marks: [0.66, 0.33], entering: false };
+    await report({ boss });
+    expect(host.querySelector('.boss-warning')).toBeNull();
+    expect(host.querySelector('h1')?.textContent).toBe('Ironclad');
+    expect([bar()?.hidden, bar()?.getAttribute('aria-valuenow')]).toEqual([false, '50']);
+    expect(bar()?.querySelectorAll('.boss-bar__mark')).toHaveLength(2);
+
+    await report({ wave: 6 });
+    expect(bar()?.hidden).toBe(true);
+    expect(host.querySelector('h1')?.textContent).toBe('Wave 6');
   });
 
   it('shows weapon levels, power-ups that are active, and what was collected', async () => {
@@ -257,9 +281,9 @@ describe('Quick battle', () => {
 
   it('shows the result, cannot be paused then, and flies again', async () => {
     await openAt('#/play');
-    await act(async () => link().finish({ score: 12_350, kills: 21, wave: 5 }));
+    await act(async () => link().finish({ score: 12_350, kills: 21, wave: 7, bosses: 1 }));
     expect(dialog()?.textContent).toContain('Shot down');
-    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual(['12,350', '21', '5']);
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual(['12,350', '21', '7', '1']);
     await pressCode('Escape');
     expect(link().paused).toBe(false);
 
@@ -272,7 +296,7 @@ describe('Quick battle', () => {
 
   it('does not press a button with a key that is still held from the battle', async () => {
     await openAt('#/play');
-    await act(async () => link().finish({ score: 0, kills: 0, wave: 1 }));
+    await act(async () => link().finish({ score: 0, kills: 0, wave: 1, bosses: 0 }));
     const send = (type: string, init: KeyboardEventInit): boolean => {
       const event = new KeyboardEvent(type, { code: 'Space', bubbles: true, cancelable: true, ...init });
       return (document.activeElement as HTMLElement).dispatchEvent(event);

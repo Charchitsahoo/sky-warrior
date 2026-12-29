@@ -16,6 +16,12 @@ export const CombatTexture = {
   LaserSource: 'fx-laser-source',
   Shock: 'fx-shock',
   Arc: 'fx-arc',
+  Bolt: 'fx-bolt',
+  Orb: 'fx-orb',
+  Heavy: 'fx-heavy',
+  Charge: 'fx-charge',
+  DangerBeam: 'fx-danger-beam',
+  DangerLine: 'fx-danger-line',
 } as const;
 
 /** Small textures for weapons and explosions, painted once when a flight starts. */
@@ -53,6 +59,63 @@ export function createCombatTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, w, w);
   });
   createPowerTextures(scene);
+  createEnemyTextures(scene);
+}
+
+/** Shots of enemies: a white core, pink light, and a dark edge that shows in front of clouds. */
+function createEnemyTextures(scene: Phaser.Scene): void {
+  makeTexture(scene, CombatTexture.Bolt, 92, 34, (ctx, w, h) => {
+    // A capsule: the distance to a line in its middle.
+    paint(ctx, w, h, (x, y) => dangerous(Math.hypot(Math.max(0, Math.abs(x * 2 - 1) * 2.7 - 1.7), y)));
+  });
+  makeTexture(scene, CombatTexture.Orb, 54, 54, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => dangerous(Math.hypot(x * 2 - 1, y)));
+  });
+  makeTexture(scene, CombatTexture.Heavy, 84, 84, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const distance = Math.hypot(x * 2 - 1, y);
+      const ring = Math.exp(-(((distance - 0.56) / 0.07) ** 2));
+      const [r, g, b, alpha] = dangerous(distance);
+      return [r * (1 - 0.55 * ring), g * (1 - ring), b * (1 - 0.55 * ring), alpha];
+    });
+  });
+  makeTexture(scene, CombatTexture.Charge, 128, 128, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const [dx, dy] = [x * 2 - 1, y];
+      const distance = Math.hypot(dx, dy);
+      const rays = 0.5 + 0.5 * Math.cos(Math.atan2(dy, dx) * 5);
+      const core = Math.exp(-((distance / 0.24) ** 2));
+      const glow = Math.max(0, 1 - distance / (0.55 + 0.45 * rays)) ** 1.3;
+      return [255, 45 + 210 * core, 150 + 105 * core, core + glow * 0.9];
+    });
+  });
+  makeTexture(scene, CombatTexture.DangerBeam, 16, 64, (ctx, w, h) => {
+    paint(ctx, w, h, (_x, y) => {
+      const core = Math.exp(-((y / 0.3) ** 4));
+      const glow = Math.max(0, 1 - Math.abs(y)) ** 0.8;
+      return [255, 45 + 210 * core, 150 + 105 * core, core + glow];
+    });
+  });
+  makeTexture(scene, CombatTexture.DangerLine, 16, 64, (ctx, w, h) => {
+    paint(ctx, w, h, (_x, y) => {
+      const edge = Math.exp(-(((Math.abs(y) - 0.93) / 0.05) ** 2));
+      const middle = Math.exp(-((y / 0.05) ** 2));
+      return [255, 61 + 120 * middle, 154 + 60 * middle, edge * 0.95 + middle * 0.6 + 0.2];
+    });
+  });
+}
+
+/** Colour at a distance of 0 (middle) to 1 (edge) from the core of a shell. */
+function dangerous(distance: number): readonly [number, number, number, number] {
+  const core = Math.min(1, Math.max(0, (0.46 - distance) / 0.16));
+  const dark = Math.min(1, Math.max(0, (distance - 0.66) / 0.1));
+  const light = 1 - dark;
+  return [
+    255 * light + 74 * dark,
+    (44 + 211 * core) * light + 4 * dark,
+    (146 + 109 * core) * light + 52 * dark,
+    Math.min(1, Math.max(0, (0.98 - distance) / 0.12)),
+  ];
 }
 
 /** Textures for power-ups, the laser and the special abilities. */

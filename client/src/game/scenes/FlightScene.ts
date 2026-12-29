@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import { createEffectTextures } from '../backdrop/effectTextures';
 import { flightMood } from '../backdrop/moods';
 import { FLIGHT_SCENERY, SkyLayers } from '../backdrop/SkyLayers';
+import type { BossKind } from '../config/bosses';
+import { BOSSES } from '../config/bosses';
 import { SceneKey } from '../config/constants';
 import { FLIGHT } from '../config/flight';
 import { CombatDisplay } from '../effects/CombatDisplay';
@@ -25,6 +27,13 @@ const ARRIVAL_FLOW = 5;
 
 /** How far the landscape rises between the highest and lowest position. */
 const ALTITUDE_RANGE = 0.42;
+
+const marksOf = (kind: BossKind): readonly number[] => BOSSES[kind].phases.slice(1).map(({ below }) => below);
+const MARKS = { ironclad: marksOf('ironclad'), obsidian: marksOf('obsidian') } as const;
+
+/** A boss that returns has a number after its name. */
+const bossName = (kind: BossKind, tier: number): string =>
+  tier > 0 ? `${BOSSES[kind].name} Mk ${tier + 1}` : BOSSES[kind].name;
 
 /** The battle in the sky. `Combat` has the rules, this connects them to the screen. */
 export class FlightScene extends Phaser.Scene {
@@ -100,7 +109,8 @@ export class FlightScene extends Phaser.Scene {
       this.quality = this.link.quality;
       this.game.events.emit(REFIT_CANVAS);
     }
-    const seconds = Math.min(delta / 1000, 0.1);
+    const real = Math.min(delta / 1000, 0.1);
+    const seconds = real * this.display.tempo(real);
     this.clock += seconds;
     // Always read, so that nothing pressed after the end is kept for later.
     const pressed = this.controls.read();
@@ -132,6 +142,7 @@ export class FlightScene extends Phaser.Scene {
       rich,
       still,
       width: view.width,
+      height: view.height,
     });
     this.flightCamera.update(view, x * 2 - 1, y * 2 - 1, player.speed, seconds, still);
   }
@@ -139,7 +150,7 @@ export class FlightScene extends Phaser.Scene {
   private report(): void {
     const { player, combat, link } = this;
     const { lowestFeet, highestFeet, cruiseSpeedKmh, speedRangeKmh } = FLIGHT;
-    const { score, kills, wave, gun, rack, health, buffs } = combat;
+    const { score, kills, wave, gun, rack, health, buffs, boss, warning } = combat;
     link.report({
       speedKmh: cruiseSpeedKmh + speedRangeKmh * player.speed,
       altitudeFeet: highestFeet - (highestFeet - lowestFeet) * player.place.y,
@@ -148,6 +159,13 @@ export class FlightScene extends Phaser.Scene {
       score,
       kills,
       wave,
+      boss: boss && {
+        name: bossName(boss.kind, boss.tier),
+        health: boss.health,
+        marks: MARKS[boss.kind],
+        entering: boss.entering,
+      },
+      warning: warning && { name: bossName(warning.boss, warning.tier), title: BOSSES[warning.boss].title },
       gun: gun.status,
       heat: gun.heat,
       missiles: rack.left,
@@ -158,7 +176,7 @@ export class FlightScene extends Phaser.Scene {
       pickup: combat.pickup,
       refusal: combat.refusal,
     });
-    if (combat.over) link.finish({ score, kills, wave });
+    if (combat.over) link.finish({ score, kills, wave, bosses: combat.bossesDefeated });
   }
 
   private layout(): void {

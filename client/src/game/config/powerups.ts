@@ -18,8 +18,8 @@ export const BUFF_KINDS = ['shield', 'rapid', 'double'] as const;
 export type BuffKind = (typeof BUFF_KINDS)[number];
 
 export const POWER_UPS = {
-  /** Power-ups that can fall at the same time. */
-  pool: 3,
+  /** Power-ups that can fall at the same time, with the rewards of a boss. */
+  pool: 4,
   firstDelay: 6,
   /** Time between two power-ups: the shortest, and how much longer it may be. */
   delay: 12,
@@ -41,7 +41,7 @@ export const POWER_UPS = {
   rapid: 1.7,
   double: 2,
   /** How often each kind appears, compared with the others. */
-  weights: { health: 20, shield: 14, rapid: 18, double: 18, weapon: 20, score: 14 } satisfies Record<
+  weights: { health: 27, shield: 14, rapid: 18, double: 18, weapon: 20, score: 14 } satisfies Record<
     PowerUpKind,
     number
   >,

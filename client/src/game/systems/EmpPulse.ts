@@ -1,5 +1,5 @@
 import { EMP } from '../config/powerups';
-import type { EnemyModel } from '../entities/EnemyModel';
+import type { Foe } from '../entities/Foe';
 import type { Point } from './projectiles';
 import { distanceTo } from './collision';
 
@@ -8,7 +8,7 @@ export class EmpPulse {
   x = 0;
   y = 0;
   private age = Infinity;
-  private readonly reached = new Set<EnemyModel>();
+  private readonly reached = new Set<Foe>();
 
   get active(): boolean {
     return this.age < EMP.growth;
@@ -28,7 +28,7 @@ export class EmpPulse {
   }
 
   /** Calls `reach` for every enemy that the wave arrives at in this frame. */
-  update(seconds: number, enemies: readonly EnemyModel[], reach: (enemy: EnemyModel) => void): void {
+  update(seconds: number, enemies: readonly Foe[], reach: (enemy: Foe) => void): void {
     if (!this.active) return;
     this.age += seconds;
     for (const enemy of enemies) {

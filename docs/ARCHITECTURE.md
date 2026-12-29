@@ -178,9 +178,17 @@ only data in `config/powerups.ts`: volleys of shots with an angle and a damage, 
 A restart creates a new `Combat`. Nothing has to be reset by hand, so nothing can be
 forgotten.
 
+### Enemies and bosses
+`Foe` is everything that can be shot down: position, hitbox, health, being disabled.
+`EnemyModel` adds the flight patterns and `BossModel` the phases and attacks. Weapons, abilities
+and collisions only know `Foe`, so a boss needed no special case in any of them.
+`WaveDirector` decides who comes when, `formations.ts` how they are placed, and `EnemyFire` moves
+all shells. `bossAttacks.ts` holds one small function per shell pattern. Numbers are in
+`config/enemies.ts` and `config/bosses.ts`.
+
 ### Object pools for bullets and particles
 All bullets, missiles, enemy pictures and particles are created when a flight starts and
-then reused: 72 bullets, 10 missiles, 3 power-ups, and at most about 400 particles. When a particle pool
+then reused: 72 bullets, 10 missiles, 220 enemy shells, 4 power-ups, and at most about 400 particles. When a particle pool
 is busy, its oldest particle is taken. This avoids memory churn, which is the usual cause
 of stutter in browser shooters.
 
@@ -237,7 +245,7 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 - Textures no larger than 2048 x 2048. Each enemy type is one picture with all its frames.
 - First download under 2.5 MB, not counting music. The landing page uses about 2.1 MB,
   of which 1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page
-  appears, and the in-flight aircraft (0.25 MB) and combat pictures (0.55 MB) when a flight starts.
+  appears, and the in-flight aircraft (0.25 MB) and combat pictures (0.95 MB) when a flight starts.
 - Menus and game draw at most 2.3 million pixels per frame. Measured in flight on the
   reference machine: about 8 ms per frame at 1800 x 1013 and 10 ms at 2335 x 985, with
   16.7 ms available.

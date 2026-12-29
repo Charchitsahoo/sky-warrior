@@ -1,9 +1,12 @@
-import type { EnemyKind } from '../config/combat';
-import { ENEMIES, WAVES } from '../config/combat';
+import type { BossKind } from '../config/bosses';
+import { BOSS_BATTLE, BOSS_KINDS } from '../config/bosses';
+import { WAVES } from '../config/combat';
+import type { EnemyKind } from '../config/enemies';
 import type { Pattern } from '../entities/EnemyModel';
+import { nextFormation, threatOf } from './formations';
 
 /** An enemy to create. Heights run from 0 (top of the sky) to 1 (bottom). */
-export interface Spawn {
+export interface EnemySpawn {
   kind: EnemyKind;
   pattern: Pattern;
   height: number;
@@ -14,27 +17,46 @@ export interface Spawn {
   toughness: number;
 }
 
-interface PlannedSpawn extends Spawn {
-  /** Seconds after the start of the wave. */
-  at: number;
+export interface BossSpawn {
+  boss: BossKind;
+  /** 0 in the first battle with this boss, 1 when it returns, and so on. */
+  tier: number;
 }
 
-/** Position of the player: `x` as a share of the screen, `y` on the scale of `Spawn`. */
+export type Spawn = EnemySpawn | BossSpawn;
+
+/** `at` is in seconds after the start of the wave. */
+type Planned = Spawn & { at: number };
+
+/** Position of the player: `x` as a share of the screen, `y` on the scale of `EnemySpawn`. */
 interface Place {
   x: number;
   y: number;
 }
 
+/** A boss that has not arrived yet, and how much of the warning is over, from 0 to 1. */
+export interface BossWarning extends BossSpawn {
+  share: number;
+}
+
+/** How dangerous enemy guns are in a wave. Both are 1 at the start. */
+export interface Aggression {
+  fire: number;
+  shells: number;
+}
+
 /**
  * Sends enemies in waves. Every wave has more threat points to spend than the one
  * before, so later waves bring more, tougher and faster enemies closer together.
+ * Every fifth wave is a boss.
  */
 export class WaveDirector {
   private readonly random: () => number;
-  private plan: PlannedSpawn[] = [];
+  private plan: Planned[] = [];
   private number = 0;
   private rest: number = WAVES.firstDelay;
   private clock = 0;
+  private lastEntry = 0;
 
   constructor(random: () => number = Math.random) {
     this.random = random;
@@ -43,6 +65,20 @@ export class WaveDirector {
   /** 0 until the first wave begins. */
   get wave(): number {
     return this.number;
+  }
+
+  get warning(): BossWarning | null {
+    const next = this.plan[0];
+    if (!next || !('boss' in next)) return null;
+    return { boss: next.boss, tier: next.tier, share: Math.min(1, this.clock / next.at) };
+  }
+
+  get aggression(): Aggression {
+    const later = Math.max(0, this.number - 1);
+    return {
+      fire: Math.min(WAVES.topFire, 1 + WAVES.firePerWave * later),
+      shells: Math.min(WAVES.topShellSpeed, 1 + WAVES.shellSpeedPerWave * later),
+    };
   }
 
   /** Returns the enemies that enter now. `alive` is how many are still flying. */
@@ -54,30 +90,47 @@ export class WaveDirector {
       this.number += 1;
       this.plan = planWave(this.number, this.random);
       this.clock = 0;
+      this.lastEntry = 0;
     }
 
     const now: Spawn[] = [];
     while (this.plan[0] && this.plan[0].at <= this.clock && alive + now.length < WAVES.maxEnemies) {
       const next = this.plan.shift();
-      if (next) now.push({ ...next, height: entryHeight(player, next) });
+      if (!next) break;
+      now.push('boss' in next ? next : { ...next, height: entryHeight(player, next) });
     }
 
-    const last = this.plan.length === 0;
-    if (last && now.length === 0 && (alive === 0 || this.clock > this.lastEntry + WAVES.patience)) {
-      this.rest = Math.max(WAVES.shortestDelay, WAVES.delay - this.number * 0.12);
+    if (this.plan.length === 0 && now.length === 0 && this.finished(alive)) {
+      this.rest = isBossWave(this.number)
+        ? BOSS_BATTLE.rest
+        : Math.max(WAVES.shortestDelay, WAVES.delay - this.number * 0.12);
     }
     if (now.length > 0) this.lastEntry = this.clock;
     return now;
   }
 
-  private lastEntry = 0;
+  private finished(alive: number): boolean {
+    if (alive === 0) return true;
+    // A boss has the sky for itself: before it comes, and until it is gone.
+    if (isBossWave(this.number) || isBossWave(this.number + 1)) return false;
+    return this.clock > this.lastEntry + WAVES.patience;
+  }
+}
+
+export const isBossWave = (wave: number): boolean => wave > 0 && wave % BOSS_BATTLE.every === 0;
+
+/** The bosses take turns, and come back stronger. */
+export function bossOf(wave: number): BossSpawn {
+  const battle = wave / BOSS_BATTLE.every - 1;
+  const boss = BOSS_KINDS[battle % BOSS_KINDS.length] ?? 'ironclad';
+  return { boss, tier: Math.floor(battle / BOSS_KINDS.length) };
 }
 
 /** From here on, the player is close to where enemies enter. */
 const NEAR_EDGE = 0.6;
 
 /** A hunter that enters close to the player comes as near as is fair. */
-function entryHeight(player: Readonly<Place>, { pattern, height }: Spawn): number {
+function entryHeight(player: Readonly<Place>, { pattern, height }: EnemySpawn): number {
   if (pattern !== 'hunt' || player.x < NEAR_EDGE) return clearOf(player, height);
   return clearOf(player, player.y + (height < player.y ? -0.01 : 0.01));
 }
@@ -96,7 +149,9 @@ export function clearOf(player: Readonly<Place>, height: number): number {
   return preferred === above ? below : above;
 }
 
-export function planWave(wave: number, random: () => number): PlannedSpawn[] {
+export function planWave(wave: number, random: () => number): Planned[] {
+  if (isBossWave(wave)) return [{ ...bossOf(wave), at: BOSS_BATTLE.warning }];
+
   const pace = Math.min(WAVES.topSpeedFactor, 1 + WAVES.speedPerWave * (wave - 1));
   const toughness = Math.min(
     WAVES.topToughness,
@@ -104,66 +159,17 @@ export function planWave(wave: number, random: () => number): PlannedSpawn[] {
   );
   let budget = WAVES.budget + WAVES.budgetPerWave * (wave - 1);
   let at = 0;
-  const plan: PlannedSpawn[] = [];
-  const add = (kind: EnemyKind, delay: number, values: Partial<Spawn> & { height: number }): void => {
-    budget -= ENEMIES[kind].threat;
-    plan.push({
-      kind, pattern: 'straight', phase: 0, pace, toughness, goal: values.height, ...values,
-      height: Math.min(1, Math.max(0, values.height)),
-      at: at + delay,
-    });
-  };
-  const allowed = (kind: EnemyKind): boolean =>
-    wave >= ENEMIES[kind].firstWave && budget >= ENEMIES[kind].threat;
-
-  // A new kind always shows up in its first wave, so the player gets to know it.
-  if (allowed('bomber') && (wave === ENEMIES.bomber.firstWave || random() < 0.45)) {
-    add('bomber', 0, { height: 0.25 + random() * 0.45 });
-    at += 1.2;
-  }
-  while (budget >= ENEMIES.scout.threat) {
-    const isNew = wave === ENEMIES.interceptor.firstWave && plan.length === 0;
-    if (allowed('interceptor') && (isNew || random() < 0.42)) {
-      const height = 0.1 + random() * 0.8;
-      add('interceptor', 0, { pattern: 'hunt', height });
-      if (allowed('interceptor') && random() < 0.5) {
-        add('interceptor', 0.35, { pattern: 'hunt', height: 1 - height });
-      }
-    } else {
-      addScouts(Math.min(5, Math.floor(budget)), random, add);
+  const plan: Planned[] = [];
+  for (;;) {
+    const members = nextFormation(wave, budget, plan.length === 0, random);
+    if (!members || members.length === 0) break;
+    budget -= threatOf(members);
+    for (const { delay, height, ...member } of members) {
+      plan.push({
+        ...member, pace, toughness, height: Math.min(1, Math.max(0, height)), at: at + delay,
+      });
     }
-    at += Math.max(0.8, 2.3 - wave * 0.13) * (0.8 + random() * 0.4);
+    at += Math.max(0.9, 2.5 - wave * 0.12) * (0.8 + random() * 0.4);
   }
   return plan.sort((a, b) => a.at - b.at);
-}
-
-function addScouts(
-  most: number,
-  random: () => number,
-  add: (kind: EnemyKind, delay: number, values: Partial<Spawn> & { height: number }) => void,
-): void {
-  const count = Math.max(1, Math.min(most, 2 + Math.floor(random() * 4)));
-  const height = 0.18 + random() * 0.64;
-  const formation = Math.floor(random() * 4);
-  for (let i = 0; i < count; i++) {
-    const side = i % 2 ? 1 : -1;
-    const row = Math.ceil(i / 2);
-    switch (formation) {
-      case 0: // One behind the other, swinging together.
-        add('scout', i * 0.42, { pattern: 'weave', height, phase: -i * 0.8 });
-        break;
-      case 1: // An arrowhead.
-        add('scout', row * 0.3, { height: height + side * row * 0.14 });
-        break;
-      case 2: // A wall with gaps to slip through.
-        add('scout', 0, { height: (i + 0.5) / count });
-        break;
-      default: // Two lines that change places.
-        add('scout', row * 0.45, {
-          pattern: 'cross',
-          height: side < 0 ? 0.12 : 0.88,
-          goal: side < 0 ? 0.75 : 0.25,
-        });
-    }
-  }
 }

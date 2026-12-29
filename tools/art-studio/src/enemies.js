@@ -8,14 +8,24 @@ import { skin } from './paint.js';
  * outline you can recognise at a glance. Axes are the same as in aircraft.js.
  */
 
-const DARK = '#4a505d';
-const BELLY = '#2f343f';
 const RED = '#d3202f';
 const BONE = '#e6dfd2';
 
-let shared;
-function materials() {
-  if (shared) return shared;
+/** Paint schemes: main colour, underside, markings and the thin lines beside them. */
+const CRIMSON = { base: '#4a505d', belly: '#2f343f', mark: RED, trim: BONE, glass: '#6b2a12' };
+/** The other way round, so a flying bomb can never be taken for a fighter. */
+const WARNING = { base: '#b3202c', belly: '#6d141d', mark: '#2a2d36', trim: BONE, glass: '#ff4a2a' };
+/** The best pilots fly black and gold. */
+const GILDED = { base: '#262b3a', belly: '#151824', mark: '#e3a72c', trim: '#fff0c4', glass: '#c98a1c' };
+
+/** The colour of everything that is about to fire, in the pictures and in the game. */
+export const DANGER = '#ff3d9a';
+
+const cache = new Map();
+export function materials(scheme = CRIMSON) {
+  const known = cache.get(scheme);
+  if (known) return known;
+  const { base: DARK, belly: BELLY, mark: RED, trim: BONE } = scheme;
   const band = (ctx, points, style) => {
     ctx.fillStyle = style;
     ctx.beginPath();
@@ -55,19 +65,21 @@ function materials() {
   const metalDark = new THREE.MeshStandardMaterial({ color: '#24262c', metalness: 0.85, roughness: 0.55, side: THREE.DoubleSide });
   const black = new THREE.MeshStandardMaterial({ color: '#08090c', roughness: 0.9, side: THREE.DoubleSide });
   const glass = new THREE.MeshPhysicalMaterial({
-    color: '#6b2a12', metalness: 0.3, roughness: 0.04, clearcoat: 1, envMapIntensity: 2.6,
+    color: scheme.glass, metalness: 0.3, roughness: 0.04, clearcoat: 1, envMapIntensity: 2.6,
   });
   const white = new THREE.MeshStandardMaterial({ color: '#b9b7b2', metalness: 0.2, roughness: 0.5 });
   const orangePaint = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.5 });
   const flame = new THREE.MeshBasicMaterial({ color: '#ffb066', side: THREE.DoubleSide, toneMapped: false });
-  shared = { hull, wingSkin, finSkin, plain, metal, metalDark, black, glass, white, orangePaint, flame };
-  return shared;
+  const danger = new THREE.MeshBasicMaterial({ color: DANGER, side: THREE.DoubleSide, toneMapped: false });
+  const made = { hull, wingSkin, finSkin, plain, metal, metalDark, black, glass, white, orangePaint, flame, danger };
+  cache.set(scheme, made);
+  return made;
 }
 
-const body = (from, to, width, top, bottom, centerY = () => 0, n = 2.3) =>
+export const body = (from, to, width, top, bottom, centerY = () => 0, n = 2.3) =>
   loft({ from, to, width: curve(width), top: curve(top), bottom: curve(bottom), centerY, n: () => n, steps: 130, around: 72 });
 
-function surface(group, options, material, [x, y, z], tilt) {
+export function surface(group, options, material, [x, y, z], tilt) {
   const g = new THREE.Group();
   for (const part of wing(options)) g.add(mesh(part, material));
   g.position.set(x, y, z);
@@ -76,7 +88,7 @@ function surface(group, options, material, [x, y, z], tilt) {
 }
 
 /** Housing, ribbed nozzle and a bright disc deep inside it. */
-function engine(group, m, { x, y, z, radius, length }) {
+export function engine(group, m, { x, y, z, radius, length }) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.add(tube([[length, radius * 0.8], [length * 0.6, radius], [0, radius * 0.96], [-radius * 0.2, radius * 0.86]], m.plain, 48));
@@ -89,7 +101,7 @@ function engine(group, m, { x, y, z, radius, length }) {
   group.add(g);
 }
 
-const canopy = (m, from, to, width, height, y) =>
+export const canopy = (m, from, to, width, height, y) =>
   mesh(
     loft({
       from,
@@ -203,12 +215,89 @@ function buildBomber() {
   return jet;
 }
 
+/** A flying bomb: a fat red body, a striped warhead with an eye, and one huge engine. */
+function buildKamikaze() {
+  const m = materials(WARNING);
+  const jet = new THREE.Group();
+  jet.add(mesh(body(3.2, -3.4,
+    [[3.2, 0.9], [1.5, 1.06], [-1, 1], [-3.4, 0.8]],
+    [[3.2, 0.9], [1.5, 1.06], [-1, 1], [-3.4, 0.8]],
+    [[3.2, 0.9], [1.5, 1.06], [-1, 1], [-3.4, 0.8]]), m.hull));
+  // The warhead: dark and pale rings, then the fuse.
+  const rings = [[3.2, 0.93], [3.55, 0.96], [3.9, 0.95], [4.25, 0.89], [4.6, 0.77], [4.9, 0.58]];
+  rings.slice(0, -1).forEach(([x, r], i) => {
+    const [x2, r2] = rings[i + 1];
+    jet.add(tube([[x2, r2], [x, r]], i % 2 ? m.white : m.metalDark, 48));
+  });
+  jet.add(tube([[5.15, 0.3], [4.9, 0.58]], m.metalDark, 40));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), m.danger);
+  eye.position.x = 5.1;
+  jet.add(eye);
+  jet.add(tube([[6.3, 0.02], [5.2, 0.07]], m.metal, 12));
+  for (let i = 0; i < 4; i++) {
+    const pivot = new THREE.Group();
+    pivot.rotation.x = Math.PI / 4 + (i * Math.PI) / 2;
+    surface(pivot, { span: 2.5, side: 1, lead: (s) => 0.6 - s * 1.15, trail: (s) => -3.2 - s * 0.42, thick: (s) => 0.13 - 0.03 * s }, m.wingSkin, [0, 0, 0.75], 0);
+    surface(pivot, { span: 0.8, side: 1, lead: (s) => 2.6 - s * 0.9, trail: (s) => 1.5 - s * 0.3, thick: () => 0.06 }, m.plain, [0, 0, 0.9], 0);
+    // Boosters between the fins.
+    const booster = tube([[0.4, 0.02], [0, 0.2], [-2.6, 0.24], [-3, 0.17]], m.metalDark, 24);
+    booster.rotation.x = Math.PI / 4;
+    booster.position.set(-0.4, Math.cos((i * Math.PI) / 2) * 1.12, Math.sin((i * Math.PI) / 2) * 1.12);
+    jet.add(pivot, booster);
+  }
+  engine(jet, m, { x: -3.3, y: 0, z: 0, radius: 0.86, length: 1 });
+  jet.userData.anchors = { nozzle: new THREE.Vector3(-4.4, 0, 0), nose: new THREE.Vector3(5.4, 0, 0) };
+  return jet;
+}
+
+/** The ace: a flat black manta with gold edges, cranked wings and two leaning fins. */
+function buildElite() {
+  const m = materials(GILDED);
+  const jet = new THREE.Group();
+  jet.add(mesh(body(9.6, -5.4,
+    [[9.6, 0.02], [8, 0.34], [5, 0.86], [1.5, 1.9], [-2.5, 2.2], [-5.4, 1.7]],
+    [[9.6, 0.02], [8, 0.24], [5, 0.58], [1.5, 0.82], [-2.5, 0.62], [-5.4, 0.34]],
+    [[9.6, 0.02], [8, 0.18], [5, 0.38], [1.5, 0.52], [-2.5, 0.54], [-5.4, 0.36]], () => 0, 1.9), m.hull));
+  jet.add(canopy(m, 6.8, 2.4, 0.46, 0.62, 0.42));
+  for (const side of [1, -1]) {
+    // The front edge has a kink: steep near the body, flat further out.
+    const lead = (s) => (s < 1.9 ? 3.6 - s * 2.1 : -0.39 - (s - 1.9) * 0.85);
+    const trail = (s) => (s < 2.8 ? -4.6 + s * 0.55 : -3.06 - (s - 2.8) * 0.9);
+    surface(jet, { span: 5.8, side, lead, trail, thick: (s) => 0.2 - 0.028 * s, steps: 60 }, m.wingSkin, [0, 0, side * 1.1], side * 0.02);
+    surface(jet, { span: 1.7, side, lead: (s) => 5 - s * 1.1, trail: (s) => 3.7 - s * 0.7, thick: () => 0.055 }, m.wingSkin, [0, 0.12, side * 0.7], side * 0.12);
+    surface(jet, { span: 2.6, side, lead: (s) => -2 - s * 1.1, trail: (s) => -5 - s * 0.62, thick: (s) => 0.1 - 0.024 * s }, m.finSkin, [0, 0.35, side * 1.45], -side * (Math.PI / 2 - 0.55));
+    engine(jet, m, { x: -5.2, y: 0, z: side * 0.82, radius: 0.6, length: 1.9 });
+    // Glowing guns in the wing roots.
+    const gun = tube([[2.9, 0.05], [1.2, 0.12], [-0.6, 0.12]], m.metalDark, 20);
+    gun.position.set(0, -0.16, side * 2.2);
+    const light = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.07, 0.09), m.danger);
+    light.position.set(-0.4, 0.62, side * 1.35);
+    light.rotation.z = -0.06;
+    jet.add(gun, light);
+  }
+  jet.userData.anchors = { nozzle: new THREE.Vector3(-6, 0, 0), nose: new THREE.Vector3(9.6, 0, 0) };
+  return jet;
+}
+
 function buildMissile() {
   const group = new THREE.Group();
   const m = { ...materials() };
   m.white = new THREE.MeshStandardMaterial({ color: '#eef2f5', metalness: 0.1, roughness: 0.4 });
   m.orangePaint = new THREE.MeshStandardMaterial({ color: '#f07f2e', roughness: 0.5 });
   group.add(missile(m));
+  group.userData.anchors = { nozzle: new THREE.Vector3(-1.45, 0, 0), nose: new THREE.Vector3(1.75, 0, 0) };
+  return group;
+}
+
+/** The enemy's missile: thicker, black, with a red nose. */
+function buildRocket() {
+  const m = { ...materials() };
+  const group = new THREE.Group();
+  m.white = new THREE.MeshStandardMaterial({ color: '#30333d', metalness: 0.4, roughness: 0.45 });
+  m.metalDark = new THREE.MeshStandardMaterial({ color: '#e02a48', emissive: '#a01030', roughness: 0.4 });
+  const model = missile(m);
+  model.scale.set(1, 1.5, 1.5);
+  group.add(model);
   group.userData.anchors = { nozzle: new THREE.Vector3(-1.45, 0, 0), nose: new THREE.Vector3(1.75, 0, 0) };
   return group;
 }
@@ -244,6 +333,9 @@ export const MODELS = {
   scout: buildScout,
   interceptor: buildInterceptor,
   bomber: buildBomber,
+  kamikaze: buildKamikaze,
+  elite: buildElite,
+  rocket: buildRocket,
   missile: buildMissile,
   'debris-0': () => buildDebris(0),
   'debris-1': () => buildDebris(1),

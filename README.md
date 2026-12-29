@@ -3,8 +3,8 @@
 A 2D side-scrolling air combat game for the browser, built with React, TypeScript
 and Phaser 3.
 
-**Status:** Phase 5 of 13 (power-ups, weapon upgrades and special abilities). Press
-**Play now** to fight waves of enemy aircraft. See the [roadmap](docs/ROADMAP.md).
+**Status:** Phase 6 of 13 (enemy aircraft and boss battles). Press **Play now** to fight
+waves of enemy aircraft, with a boss after every fifth wave. See the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -53,6 +53,33 @@ use E instead.
 
 The game also pauses by itself when you switch to another window. You need a keyboard
 to fly; touch and mouse controls come later.
+
+## Enemies
+
+Everything enemies fire is pink. A pink glow at the muzzle shows who is about to shoot.
+
+| Enemy | Appears from | Behaviour | Points |
+| --- | --- | --- | --- |
+| Scout | Wave 1 | Flies straight or in a snake, single shots | 100 |
+| Interceptor | Wave 2 | Fast, changes direction, three shots at a time | 250 |
+| Kamikaze | Wave 3 | Aims at you and dives. Dodge late | 150 |
+| Bomber | Wave 4 | Slow and tough, fires fans of heavy shells | 600 |
+| Elite (black and gold) | Wave 6 | Keeps its distance, dodges, fires aimed bursts | 1,000 |
+
+They fly in 14 formations. With every wave they get tougher, shoot more often and combine
+into harder groups. Nobody appears right in front of you or shoots at close range.
+
+## Bosses
+
+A warning announces every boss. The marks on its health bar show where it changes tactics.
+
+| Boss | First seen | Attacks | Points |
+| --- | --- | --- | --- |
+| Ironclad, a flying fortress | Wave 5 | Broadsides, shell barrages, a sweeping gun, homing rockets you can shoot down, kamikaze drones | 5,000 |
+| Obsidian, a prototype hunter | Wave 10 | Needles, spirals, rings, a beam, a dash across the screen, walls of shells with a gap | 10,000 |
+
+They return in turn every five waves, stronger each time. A pink line shows where a beam or a
+dash will hit. A victory brings power-ups, missiles and ability uses.
 
 ## Power-ups
 
