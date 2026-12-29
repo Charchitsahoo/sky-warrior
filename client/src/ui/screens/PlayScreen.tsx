@@ -6,11 +6,12 @@ import { PhaserGame } from '../../game/PhaserGame';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { Hud } from '../flight/Hud';
 import { PauseMenu } from '../flight/PauseMenu';
+import { ResultMenu } from '../flight/ResultMenu';
 import { ErrorScreen } from './ErrorScreen';
 import { LoadingScreen } from './LoadingScreen';
 import './screens.css';
 
-/** Free flight: the game canvas with its instruments and pause menu on top. */
+/** The game canvas with its instruments, pause menu and result on top. */
 export function PlayScreen() {
   const { settings, reducedMotion, sounds } = usePreferences();
   const [link] = useState(() => new FlightLink());
@@ -18,6 +19,7 @@ export function PlayScreen() {
   const [status, setStatus] = useState<GameStatus>({ phase: 'loading', progress: null });
   const screenRef = useRef<HTMLElement>(null);
   const paused = useSyncExternalStore(link.onStateChange, () => link.paused);
+  const result = useSyncExternalStore(link.onStateChange, () => link.result);
   const ready = status.phase === 'ready';
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export function PlayScreen() {
     if (event.code !== 'Escape' && event.code !== 'KeyP') return;
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    setPaused(!paused);
+    if (!result) setPaused(!paused);
   });
 
   useEffect(() => {
@@ -58,27 +60,25 @@ export function PlayScreen() {
   }, [link, ready]);
 
   useEffect(() => {
-    // The pause menu takes the focus while it is open. Afterwards it returns here.
-    if (ready && !paused) screenRef.current?.focus({ preventScroll: true });
-  }, [ready, paused]);
+    // The menus take the focus while they are open. Afterwards it returns here.
+    if (ready && !paused && !result) screenRef.current?.focus({ preventScroll: true });
+  }, [ready, paused, result]);
+
+  const restart = (): void => {
+    sounds.select();
+    link.restart();
+  };
 
   return (
-    <main ref={screenRef} className="play-screen" tabIndex={-1} aria-label="Free flight">
+    <main ref={screenRef} className="play-screen" tabIndex={-1} aria-label="Quick battle">
       <PhaserGame profile={profile} onStatusChange={setStatus} />
       {status.phase === 'error' ? (
         <ErrorScreen error={status.error} />
       ) : (
         <>
-          {ready && <Hud link={link} inert={paused} onPause={() => setPaused(true)} />}
-          {ready && paused && (
-            <PauseMenu
-              onResume={() => setPaused(false)}
-              onRestart={() => {
-                sounds.select();
-                link.restart();
-              }}
-            />
-          )}
+          {ready && <Hud link={link} inert={paused || result !== null} onPause={() => setPaused(true)} />}
+          {ready && paused && <PauseMenu onResume={() => setPaused(false)} onRestart={restart} />}
+          {ready && result && <ResultMenu result={result} onRestart={restart} />}
           <LoadingScreen
             progress={status.phase === 'loading' ? status.progress : 1}
             done={ready}

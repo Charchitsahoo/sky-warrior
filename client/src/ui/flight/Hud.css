@@ -47,27 +47,49 @@
 
 /* Ten segments, filled from the left. */
 .hud__bar {
-  --level: 1;
-
   width: clamp(5rem, 12vw, 10rem);
   height: 0.75rem;
   background: linear-gradient(
     90deg,
-    var(--color-sky-low) calc(var(--level) * 100%),
+    var(--hull, var(--color-sky-low)) calc(var(--level, 1) * 100%),
     rgb(186 216 243 / 20%) 0
   );
   mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%);
 }
 
+.hud__hull.is-low {
+  --hull: var(--color-alert);
+
+  border-color: var(--color-alert);
+}
+
+/* Red light from the edges after a hit. */
+.hud__hurt {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, transparent 62%, rgb(206 32 22 / 62%) 135%);
+  opacity: 0;
+}
+
 .hud__mission {
   grid-area: mission;
-  place-self: center;
+  justify-self: center;
+  text-align: center;
+  text-shadow: 0 1px 12px rgb(var(--color-ink-rgb) / 75%);
+}
+
+.hud__mission p {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__mission h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
-  text-shadow: 0 1px 12px rgb(var(--color-ink-rgb) / 75%);
   text-transform: uppercase;
 }
 
@@ -95,10 +117,13 @@
   justify-self: end;
 }
 
-.hud .keys {
+.hud__middle {
+  display: grid;
   /* The full width, so the hints stay on one line on small screens. */
   grid-area: 3 / 1 / 4 / -1;
   place-self: end center;
+  justify-items: center;
+  gap: 0.75rem;
 }
 
 /* Phones held upright: the title gets a row of its own. */
@@ -108,13 +133,15 @@
       'hull score' auto
       'mission mission' auto
       '. .' 1fr
-      'keys keys' auto
+      'middle middle' auto
       'speed altitude' auto / 1fr auto;
     gap: 0.75rem;
   }
 
-  .hud .keys {
-    grid-area: keys;
+  .hud__middle {
+    grid-area: middle;
+    justify-self: stretch;
+    justify-items: stretch;
   }
 
   .hud__hull,
@@ -123,13 +150,17 @@
     gap: 0.5rem;
   }
 
+  .hud__mission {
+    justify-self: center;
+  }
+
   .hud__hull > span:last-child {
     display: none;
   }
 }
 
 @media (max-height: 30rem) {
-  .hud__mission {
+  .hud__mission h1 {
     font-size: 1.5rem;
   }
 

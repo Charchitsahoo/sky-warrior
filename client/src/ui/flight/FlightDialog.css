@@ -1,4 +1,4 @@
-.pause {
+.flight-dialog {
   position: absolute;
   inset: 0;
   display: grid;
@@ -10,43 +10,44 @@
     rgb(var(--color-ink-rgb) / 74%) 45%,
     rgb(var(--color-ink-rgb) / 48%)
   );
-  animation: pause-appear 180ms ease-out;
+  animation: dialog-appear 180ms ease-out;
 }
 
-@keyframes pause-appear {
+@keyframes dialog-appear {
   from {
     opacity: 0;
   }
 }
 
-.pause__dialog {
+.flight-dialog__box {
   --row: clamp(2.75rem, 9vh, 4.5rem);
 
   width: min(25rem, 100%);
   margin: auto 0;
-  animation: pause-slide 420ms var(--ease-out);
+  animation: dialog-slide 420ms var(--ease-out);
 }
 
-@keyframes pause-slide {
+@keyframes dialog-slide {
   from {
     transform: translateX(-2.5rem);
   }
 }
 
-.pause h2 {
+.flight-dialog h2 {
   margin: 0 0 clamp(0.5rem, 3vh, 1.75rem);
   font-family: var(--font-display);
-  font-size: clamp(3rem, 14vh, 7rem);
+  font-size: clamp(3rem, min(14vh, 21vw), 7rem);
   font-weight: 800;
   line-height: 0.9;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.pause__actions {
+.flight-dialog__actions {
   display: grid;
 }
 
-.pause__actions button {
+.flight-dialog__actions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -65,7 +66,7 @@
 }
 
 /* The same target frame as in the main menu. It replaces the focus outline. */
-.pause__actions button:focus {
+.flight-dialog__actions button:focus {
   --corner: linear-gradient(var(--color-dawn), var(--color-dawn));
 
   outline: none;
@@ -83,14 +84,14 @@
   color: #fff;
 }
 
-.pause__actions button[role='switch'] span {
+.flight-dialog__actions button[role='switch'] span {
   color: var(--color-muted);
 }
 
-.pause__actions button[aria-checked='true'] span {
+.flight-dialog__actions button[aria-checked='true'] span {
   color: var(--color-dawn-bright);
 }
 
-:root[data-motion='reduced'] :is(.pause, .pause__dialog) {
+:root[data-motion='reduced'] :is(.flight-dialog, .flight-dialog__box) {
   animation: none;
 }

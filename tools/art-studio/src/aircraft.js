@@ -7,7 +7,7 @@ import { LIVERY, skin } from './paint.js';
  * Axes: +x is the nose, +y is up, +z is the right wing. One unit is one metre.
  */
 
-const mesh = (geometry, material) => {
+export const mesh = (geometry, material) => {
   const m = new THREE.Mesh(geometry, material);
   m.castShadow = true;
   m.receiveShadow = true;
@@ -165,7 +165,7 @@ function materials() {
   return { body, shoulder, wingSkin, tailSkin, stabSkin, metal, metalDark, black, glass, white, orangePaint, flame, core };
 }
 
-function tube(profile, material, around = 48) {
+export function tube(profile, material, around = 48) {
   // Spins [x, radius] pairs around the x axis.
   const points = profile.map(([x, r]) => new THREE.Vector2(r, x));
   const geometry = new THREE.LatheGeometry(points, around);
@@ -173,7 +173,7 @@ function tube(profile, material, around = 48) {
   return mesh(geometry, material);
 }
 
-function missile(m) {
+export function missile(m) {
   const group = new THREE.Group();
   group.add(tube([[1.75, 0.001], [1.62, 0.05], [1.42, 0.085], [1.2, 0.095]], m.metalDark, 24));
   group.add(tube([[1.2, 0.095], [-1.4, 0.095], [-1.45, 0.07]], m.white, 24));

@@ -6,7 +6,7 @@ const SUN = [0.52, 0.74, -0.43];
  * Runs a slow shader in small tiles with pauses in between, so an ordinary laptop
  * GPU never locks up, then shrinks the result for smooth edges.
  */
-async function render(source, { width, height, uniforms, supersample = 1, tile = 128, fade = 0 }) {
+export async function render(source, { width, height, uniforms, supersample = 1, tile = 128, fade = 0 }) {
   const canvas = document.createElement('canvas');
   canvas.width = width * supersample;
   canvas.height = height * supersample;

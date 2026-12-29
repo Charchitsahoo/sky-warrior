@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { buildAircraft } from './aircraft.js';
+import { MODELS } from './enemies.js';
+import { renderExplosion } from './explosion.js';
 import { renderSky, SKY_ART } from './sky.js';
 
 const rad = THREE.MathUtils.degToRad;
@@ -57,11 +59,22 @@ const rim = new THREE.DirectionalLight('#ffb877', 1.5);
 rim.position.set(20, 5, -14);
 scene.add(rim);
 
-const jet = buildAircraft();
+const kestrel = buildAircraft();
+let jet = kestrel;
 // roll > yaw > pitch order, so banking always happens around the fuselage.
 const attitude = new THREE.Group();
 attitude.add(jet);
 scene.add(attitude);
+
+/** Puts another aircraft on the stage. Each one is built when it is first needed. */
+const built = { kestrel };
+function use(name = 'kestrel') {
+  built[name] ??= MODELS[name]();
+  if (jet === built[name]) return;
+  attitude.remove(jet);
+  jet = built[name];
+  attitude.add(jet);
+}
 
 /** Named viewpoints. `heading` turns the nose towards (+) or away from (-) us. */
 export const VIEWS = {
@@ -69,12 +82,19 @@ export const VIEWS = {
   chase: { heading: -40, elevation: 14, pitch: 9, roll: 17, distance: 34, fov: 24, width: 1400, height: 760 },
   // Used while playing. Climbing banks away and shows the belly, diving shows the wings.
   flight: { heading: 14, elevation: 13, pitch: 0, roll: 12, distance: 40, fov: 24, width: 1400, height: 620 },
+  // Enemies fly towards the player, so they face the other way.
+  scout: { model: 'scout', heading: 166, elevation: 13, pitch: 0, roll: -12, distance: 30, fov: 24, width: 1400, height: 700 },
+  interceptor: { model: 'interceptor', heading: 166, elevation: 13, pitch: 0, roll: -12, distance: 40, fov: 24, width: 1400, height: 700 },
+  bomber: { model: 'bomber', heading: 163, elevation: 11, pitch: 0, roll: -6, distance: 60, fov: 24, width: 1400, height: 760 },
+  missile: { model: 'missile', heading: 10, elevation: 10, pitch: 0, roll: 0, distance: 10, fov: 24, width: 1200, height: 420 },
+  ...Object.fromEntries([0, 1, 2, 3].map((i) => [`debris-${i}`, { model: `debris-${i}`, heading: 0, elevation: 15, pitch: 0, roll: 0, distance: 9, fov: 24, width: 700, height: 700 }])),
 };
 
 const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
 
 export function renderView(name, rollOffset = 0, scale = 1, overrides = {}) {
   const v = { ...VIEWS[name], ...overrides };
+  use(v.model);
   const quality = 2;
   renderer.setSize(v.width * quality * scale, v.height * quality * scale, false);
   camera.fov = v.fov;
@@ -106,9 +126,8 @@ export function renderView(name, rollOffset = 0, scale = 1, overrides = {}) {
   return { canvas: out, anchors };
 }
 
-/** Renders one viewpoint at several bank angles, cropped to the same box, and saves it. */
-export async function exportAircraft(name, { rolls, width, quality = 0.84, margin = 10 }) {
-  const shots = rolls.map((roll) => renderView(name, roll, 1.25));
+/** The smallest box that holds the visible part of every shot. */
+function boundsOf(shots, margin) {
   let box = [Infinity, Infinity, 0, 0];
   for (const { canvas } of shots) {
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
@@ -121,7 +140,13 @@ export async function exportAircraft(name, { rolls, width, quality = 0.84, margi
     }
   }
   const [x0, y0] = [box[0] - margin, box[1] - margin];
-  const [w, h] = [box[2] + margin - x0, box[3] + margin - y0];
+  return [x0, y0, box[2] + margin - x0, box[3] + margin - y0];
+}
+
+/** Renders one viewpoint at several bank angles, cropped to the same box, and saves it. */
+export async function exportAircraft(name, { rolls, width, quality = 0.84, margin = 10 }) {
+  const shots = rolls.map((roll) => renderView(name, roll, 1.25));
+  const [x0, y0, w, h] = boundsOf(shots, margin);
   const k = width / w;
   const height = Math.round(h * k);
   let bytes = 0;
@@ -145,9 +170,63 @@ export async function exportAircraft(name, { rolls, width, quality = 0.84, margi
   return { width, height, kilobytes: Math.round(bytes / 1024) };
 }
 
-async function save(name, canvas, quality) {
+/** Combines equally large pictures into one file and describes where each one is. */
+async function saveSheet(name, frames, columns, quality) {
+  const [{ width, height }] = frames;
+  const sheet = document.createElement('canvas');
+  sheet.width = width * columns;
+  sheet.height = height * Math.ceil(frames.length / columns);
+  const ctx = sheet.getContext('2d');
+  frames.forEach((frame, i) => ctx.drawImage(frame, (i % columns) * width, Math.floor(i / columns) * height));
+  await save(`${name}.webp`, sheet, quality, 'combat');
+  return { width, height, columns, count: frames.length };
+}
+
+/** Renders several viewpoints or bank angles into one sheet for the game. */
+async function sheet(name, shots, { width, columns = shots.length, quality = 0.86, margin = 8, square = false }) {
+  const list = shots.map(({ view, roll = 0 }) => renderView(view, roll, 1));
+  const frames = list.map((shot, i) => {
+    // Pieces of debris are cropped one by one, everything else to a common box.
+    const [x0, y0, w, h] = boundsOf(square ? [shot] : list, margin);
+    const k = square ? width / Math.max(w, h) : width / w;
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = square ? width : Math.round(h * k);
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(shot.canvas, x0, y0, w, h, (out.width - w * k) / 2, (out.height - h * k) / 2, w * k, h * k);
+    out.anchors = Object.fromEntries(
+      Object.entries(shot.anchors).map(([key, [x, y]]) => [
+        key,
+        [Number((((x - x0) * k) / out.width).toFixed(4)), Number((((y - y0) * k) / out.height).toFixed(4))],
+      ]),
+    );
+    out.roll = shots[i].roll ?? 0;
+    return out;
+  });
+  const data = await saveSheet(name, frames, columns, quality);
+  return { ...data, rolls: frames.map((f) => f.roll), anchors: frames.map((f) => f.anchors) };
+}
+
+/** Renders everything in `assets/combat`: enemies, missile, debris and fireball. */
+export async function exportCombat() {
+  const rolls = [-24, -18, -12, -6, 0, 6, 12, 18, 24];
+  const banked = (view) => rolls.map((roll) => ({ view, roll }));
+  const sheets = {
+    scout: await sheet('scout', banked('scout'), { width: 240, columns: 3 }),
+    interceptor: await sheet('interceptor', banked('interceptor'), { width: 330, columns: 3 }),
+    bomber: await sheet('bomber', banked('bomber'), { width: 480, columns: 3 }),
+    missile: await sheet('missile', [0, 22.5, 45, 67.5].map((roll) => ({ view: 'missile', roll })), { width: 150, columns: 1 }),
+    debris: await sheet('debris', [0, 1, 2, 3].map((i) => ({ view: `debris-${i}` })), { width: 96, square: true }),
+    explosion: await saveSheet('explosion', await renderExplosion(), 5, 0.8),
+  };
+  await fetch('/save?folder=combat&name=sheets.json', { method: 'POST', body: JSON.stringify(sheets) });
+  return sheets;
+}
+
+async function save(name, canvas, quality, folder = 'menu') {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-  const response = await fetch(`/save?name=${name}`, { method: 'POST', body: blob });
+  const response = await fetch(`/save?folder=${folder}&name=${name}`, { method: 'POST', body: blob });
   if (!response.ok) throw new Error(`Could not save ${name}`);
   return blob.size;
 }
@@ -179,6 +258,6 @@ function show(list) {
     document.body.append(canvas);
   }
 }
-window.studio = { sky, SKY_ART, show, renderView, exportAircraft, VIEWS, scene, key, renderer, jet };
+window.studio = { sky, SKY_ART, show, renderView, exportAircraft, exportCombat, renderExplosion, VIEWS, scene, key, renderer };
 if (!location.hash) show([['chase', 0]]);
 renderer.domElement.style.display = 'none';

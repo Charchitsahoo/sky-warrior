@@ -1,13 +1,35 @@
 import type { BackdropQuality } from './backdrop/BackdropControls';
+import type { GunStatus } from './systems/MachineGun';
 
 /** What the instruments show. */
 export interface Telemetry {
   speedKmh: number;
   altitudeFeet: number;
-  /** From 0 to 1. Stays full until Phase 4 adds damage. */
+  /** From 0 to 1. */
   hull: number;
-  /** Stays 0 until Phase 4 adds enemies. */
+  /** 1 at the moment of a hit, then falling to 0. */
+  hurt: number;
   score: number;
+  /** Enemies destroyed. */
+  kills: number;
+  /** 0 until the first enemies appear. */
+  wave: number;
+  gun: GunStatus;
+  /** Temperature of the gun from 0 to 1. */
+  heat: number;
+  /** Missiles left. */
+  missiles: number;
+  /** How far the next missile is ready, from 0 to 1. */
+  missileReady: number;
+  /** True for a moment after an attempt to launch without a missile. */
+  missileRefused: boolean;
+}
+
+/** What is shown after the player was destroyed. Only kept until the next flight. */
+export interface FlightResult {
+  score: number;
+  kills: number;
+  wave: number;
 }
 
 /**
@@ -22,6 +44,7 @@ export class FlightLink {
 
   private isPaused = false;
   private flight = 1;
+  private ending: FlightResult | null = null;
   private readonly stateListeners = new Set<() => void>();
   private readonly telemetryListeners = new Set<(telemetry: Telemetry) => void>();
 
@@ -34,13 +57,18 @@ export class FlightLink {
     return this.flight;
   }
 
+  /** The result of this flight, or null while it is still going on. */
+  get result(): FlightResult | null {
+    return this.ending;
+  }
+
   setPreferences(quality: BackdropQuality, reducedMotion: boolean): void {
     this.quality = quality;
     this.reducedMotion = reducedMotion;
   }
 
   setPaused(paused: boolean): void {
-    if (paused === this.isPaused) return;
+    if (paused === this.isPaused || this.ending) return;
     this.isPaused = paused;
     this.announce();
   }
@@ -48,10 +76,18 @@ export class FlightLink {
   restart(): void {
     this.flight += 1;
     this.isPaused = false;
+    this.ending = null;
     this.announce();
   }
 
-  /** Calls `listener` after every pause, resume and restart. Returns an unsubscriber. */
+  /** Called by the scene when the player was destroyed. */
+  finish(result: FlightResult): void {
+    if (this.ending) return;
+    this.ending = result;
+    this.announce();
+  }
+
+  /** Calls `listener` after every pause, resume, restart and ending. Returns an unsubscriber. */
   readonly onStateChange = (listener: () => void): (() => void) => {
     this.stateListeners.add(listener);
     return () => this.stateListeners.delete(listener);

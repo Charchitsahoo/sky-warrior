@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { createGame } from './game/createGame';
-import type { FlightLink } from './game/FlightLink';
+import type { FlightLink, Telemetry } from './game/FlightLink';
 
 // As in GameScreen.test.tsx, the engine is replaced. These tests cover the interface.
 vi.mock('./game/createGame', () => ({ createGame: vi.fn() }));
@@ -90,7 +90,7 @@ describe('App', () => {
     await openAt('#/menu');
     const active = (): string | undefined =>
       host.querySelector('.is-active .menu-list__label')?.textContent;
-    expect(active()).toBe('Free flight');
+    expect(active()).toBe('Quick battle');
 
     await press('ArrowDown');
     expect(active()).toBe('Campaign');
@@ -135,34 +135,87 @@ describe('App', () => {
   });
 });
 
-describe('Free flight', () => {
+describe('Quick battle', () => {
   /** The link to the scene that the interface passed to the engine. */
   const link = (): FlightLink => {
     const profile = createGameMock.mock.lastCall?.[2];
     if (profile?.kind !== 'flight') throw new Error('No flight has started');
     return profile.link;
   };
+  const NOW: Telemetry = {
+    speedKmh: 900, altitudeFeet: 26_000, hull: 1, hurt: 0, score: 0, kills: 0, wave: 0,
+    gun: 'ready', heat: 0, missiles: 8, missileReady: 1, missileRefused: false,
+  };
   const dialog = (): Element | null => host.querySelector('[role="dialog"]');
 
   it.each([
     ['#/', 'Play now'],
-    ['#/menu', 'Free flight'],
+    ['#/menu', 'Quick battle'],
   ])('starts from %s with "%s"', async (hash, label) => {
     await openAt(hash);
     await click(find('a', label));
     await until(() => createGameMock.mock.calls.length === 2);
     await act(async () => createGameMock.mock.lastCall?.[1].emit('ready'));
-    expect(host.querySelector('h1')?.textContent).toBe('Free flight');
+    expect(host.querySelector('h1')?.textContent).toBe('Quick battle');
     expect(document.activeElement).toBe(host.querySelector('main'));
   });
 
   it('shows what the scene reports', async () => {
     await openAt('#/play');
-    link().report({ speedKmh: 1012.4, altitudeFeet: 25_004, hull: 0.4, score: 1250 });
+    link().report({ ...NOW, speedKmh: 1012.4, altitudeFeet: 25_004, hull: 0.4, score: 1250, kills: 7, wave: 3 });
     const readouts = [...host.querySelectorAll('.tape__readout')].map((e) => e.textContent);
     expect(readouts).toEqual(['1,012', '25,000']);
     expect(text()).toContain('40%');
     expect(text()).toContain('001250');
+    expect(text()).toContain('7 destroyed');
+    expect(host.querySelector('h1')?.textContent).toBe('Wave 3');
+  });
+
+  it('shows the weapons and warns when there are no missiles left', async () => {
+    await openAt('#/play');
+    const used = (): number => host.querySelectorAll('.weapons__rack .is-used').length;
+    const states = (): (string | null)[] =>
+      [...host.querySelectorAll('.weapons__state')].map((element) => element.textContent);
+    link().report(NOW);
+    expect([states(), used()]).toEqual([['Ready', '8 Ready'], 0]);
+    link().report({ ...NOW, gun: 'firing', heat: 0.5, missiles: 5, missileReady: 0.2 });
+    expect([states(), used()]).toEqual([['Firing', '5 Reloading'], 3]);
+    link().report({ ...NOW, gun: 'overheated', missiles: 0, missileReady: 0, missileRefused: true });
+    expect([states(), used()]).toEqual([['Overheated', '0 None left'], 8]);
+    expect(host.querySelector('[role="status"].weapons__warning')?.textContent).toBe('No missiles left');
+    link().report(NOW);
+    expect(host.querySelector('.weapons__warning')?.textContent).toBe('');
+  });
+
+  it('shows the result, cannot be paused then, and flies again', async () => {
+    await openAt('#/play');
+    await act(async () => link().finish({ score: 12_350, kills: 21, wave: 5 }));
+    expect(dialog()?.textContent).toContain('Shot down');
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual(['12,350', '21', '5']);
+    await pressCode('Escape');
+    expect(link().paused).toBe(false);
+
+    await click(find('button', 'Fly again'));
+    expect(link().result).toBeNull();
+    expect(link().flightNumber).toBe(2);
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('main'));
+  });
+
+  it('does not press a button with a key that is still held from the battle', async () => {
+    await openAt('#/play');
+    await act(async () => link().finish({ score: 0, kills: 0, wave: 1 }));
+    const send = (type: string, init: KeyboardEventInit): boolean => {
+      const event = new KeyboardEvent(type, { code: 'Space', bubbles: true, cancelable: true, ...init });
+      return (document.activeElement as HTMLElement).dispatchEvent(event);
+    };
+    // `false` means that the browser will not press the button.
+    expect(send('keydown', { repeat: true })).toBe(false);
+    expect(send('keyup', {})).toBe(false);
+    expect(send('keydown', {})).toBe(false);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(send('keydown', {})).toBe(true);
+    expect(send('keyup', {})).toBe(true);
   });
 
   it('pauses and resumes with Escape, P and the buttons', async () => {

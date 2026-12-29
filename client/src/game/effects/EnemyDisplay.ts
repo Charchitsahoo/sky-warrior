@@ -1,0 +1,208 @@
+import * as Phaser from 'phaser';
+import { EffectTexture } from '../backdrop/effectTextures';
+import { SheetKey } from '../config/assets';
+import type { EnemyKind } from '../config/combat';
+import type { EnemyModel } from '../entities/EnemyModel';
+import type { CombatEffects } from './CombatEffects';
+import { CombatDepth } from './CombatEffects';
+import type { Sheet } from './sheets';
+import { openSheet } from './sheets';
+
+interface Look {
+  sheet: SheetKey;
+  /** Length of the engine flame, as a share of the aircraft's length. */
+  flame: number;
+  /** Seconds it burns and falls after it was shot down. */
+  fall: number;
+}
+
+const LOOKS: Readonly<Record<EnemyKind, Look>> = {
+  scout: { sheet: SheetKey.Scout, flame: 0.3, fall: 0.5 },
+  interceptor: { sheet: SheetKey.Interceptor, flame: 0.34, fall: 0.75 },
+  // Its engines are hidden behind the wing.
+  bomber: { sheet: SheetKey.Bomber, flame: 0, fall: 1.7 },
+};
+
+const MAX_BANK = 24;
+const FLASH = 0.05;
+const BAR_TIME = 2.4;
+const BAR_HEIGHT = 5;
+
+/**
+ * Draws one enemy: aircraft, engine flame, health bar and, when it is shot down, the
+ * burning wreck. The scene creates a fixed number of these and hands them out again.
+ */
+export class EnemyDisplay {
+  private readonly body: Phaser.GameObjects.Image;
+  private readonly flame: Phaser.GameObjects.Image;
+  private readonly bar: Phaser.GameObjects.Rectangle;
+  private readonly level: Phaser.GameObjects.Rectangle;
+  private readonly sheets: Readonly<Record<EnemyKind, Sheet>>;
+  private readonly effects: CombatEffects;
+  private model: EnemyModel | null = null;
+  private falling = false;
+  private rotation = 0;
+  private spin = 0;
+  private timer = 0;
+  private flash = 0;
+  private barTime = 0;
+  private smokeTime = 0;
+
+  constructor(scene: Phaser.Scene, effects: CombatEffects) {
+    this.effects = effects;
+    this.sheets = {
+      scout: openSheet(scene, SheetKey.Scout),
+      interceptor: openSheet(scene, SheetKey.Interceptor),
+      bomber: openSheet(scene, SheetKey.Bomber),
+    };
+    this.flame = scene.add
+      .image(0, 0, EffectTexture.Flame)
+      .setOrigin(0.985, 0.5)
+      .setDepth(CombatDepth.Enemies - 0.1);
+    this.body = scene.add.image(0, 0, SheetKey.Scout, 0).setDepth(CombatDepth.Enemies);
+    this.bar = scene.add.rectangle(0, 0, 10, BAR_HEIGHT + 3, 0x0a1a30, 0.75);
+    this.level = scene.add.rectangle(0, 0, 10, BAR_HEIGHT, 0xffffff).setOrigin(0, 0.5);
+    this.bar.setDepth(CombatDepth.Bars);
+    this.level.setDepth(CombatDepth.Bars + 0.1);
+    this.hide();
+  }
+
+  get free(): boolean {
+    return this.model === null;
+  }
+
+  show(model: EnemyModel): void {
+    this.model = model;
+    this.falling = false;
+    this.flash = 0;
+    this.barTime = 0;
+    this.smokeTime = 0;
+    this.rotation = 0;
+    this.body.setTexture(LOOKS[model.kind].sheet, 0).setDepth(CombatDepth.Enemies).setVisible(true);
+    this.flame.setVisible(LOOKS[model.kind].flame > 0);
+  }
+
+  hide(): void {
+    this.model = null;
+    for (const part of [this.body, this.flame, this.bar, this.level]) part.setVisible(false);
+  }
+
+  hurt(): void {
+    this.flash = FLASH;
+    this.barTime = BAR_TIME;
+  }
+
+  /** Turns it into a wreck that burns, tumbles and finally breaks up. */
+  shootDown(): void {
+    if (!this.model) return;
+    this.falling = true;
+    this.timer = LOOKS[this.model.kind].fall;
+    // Falls nose first. Small aircraft tumble, a bomber only leans over.
+    this.spin = this.model.kind === 'bomber' ? -0.28 : -1.6 - Math.random() * 2;
+    this.body.setDepth(CombatDepth.Wreck);
+    this.flame.setVisible(false);
+    this.bar.setVisible(false);
+    this.level.setVisible(false);
+  }
+
+  update(seconds: number, clock: number, tint: number, still: boolean): void {
+    const { model, body } = this;
+    if (!model) return;
+    if (this.falling) this.fall(model, seconds);
+    if (!this.model) return;
+
+    const { width } = model.stats;
+    const sheet = this.sheets[model.kind];
+    const rolls = sheet.rolls ?? [0];
+    const middle = (rolls.length - 1) / 2;
+    const bank = this.falling
+      ? -MAX_BANK * Math.min(1, Math.abs(this.rotation) * 2)
+      : Phaser.Math.Clamp(-model.vy * 0.17, -MAX_BANK, MAX_BANK);
+    const frame = Math.round(middle + (bank / MAX_BANK) * middle);
+    const height = (width * sheet.height) / sheet.width;
+    if (!this.falling) this.rotation = Math.atan2(-model.vy, -model.vx) * 0.45;
+
+    this.flash = Math.max(0, this.flash - seconds);
+    body
+      .setFrame(frame)
+      .setPosition(model.x, model.y)
+      .setDisplaySize(width, height)
+      .setRotation(this.rotation);
+    if (this.flash > 0 && !still) body.setTintFill(0xfff1dc);
+    else body.setTint(this.falling ? 0x8d8078 : tint);
+
+    if (this.falling) return;
+    this.drawFlame(model, sheet, frame, height, clock);
+    this.drawBar(model, seconds, height);
+    if (model.health < 0.5) this.trail(model.x + width * 0.2, model.y, seconds, width * 0.09);
+  }
+
+  private drawFlame(
+    model: EnemyModel,
+    sheet: Sheet,
+    frame: number,
+    height: number,
+    clock: number,
+  ): void {
+    const share = LOOKS[model.kind].flame;
+    const nozzle = sheet.anchors?.[frame]?.nozzle;
+    if (!share || !nozzle) return;
+    const { width } = model.stats;
+    const x = (nozzle[0] - 0.5) * width;
+    const y = (nozzle[1] - 0.5) * height;
+    const [cos, sin] = [Math.cos(this.rotation), Math.sin(this.rotation)];
+    const power = Math.min(1.5, -model.vx / model.stats.speed);
+    const flicker = 0.92 + 0.08 * Math.sin(clock * 47 + model.stats.width + model.y * 0.02);
+    this.flame
+      .setPosition(model.x + x * cos - y * sin, model.y + x * sin + y * cos)
+      .setRotation(this.rotation + Math.PI)
+      .setDisplaySize(width * share * power * flicker, width * 0.085);
+  }
+
+  private drawBar(model: EnemyModel, seconds: number, height: number): void {
+    this.barTime = Math.max(0, this.barTime - seconds);
+    const visible = this.barTime > 0;
+    this.bar.setVisible(visible);
+    this.level.setVisible(visible);
+    if (!visible) return;
+    const length = model.stats.width * 0.42;
+    const y = model.y - Math.min(height * 0.5, 62) - 8;
+    const alpha = Math.min(1, this.barTime * 3);
+    this.bar.setPosition(model.x, y).setSize(length + 3, BAR_HEIGHT + 3).setAlpha(alpha);
+    this.level
+      .setPosition(model.x - length / 2, y)
+      .setSize(Math.max(2, length * model.health), BAR_HEIGHT)
+      .setFillStyle(model.health > 0.35 ? 0xffb454 : 0xff5a4a)
+      .setAlpha(alpha);
+  }
+
+  private fall(model: EnemyModel, seconds: number): void {
+    const { width } = model.stats;
+    const before = this.timer;
+    this.timer -= seconds;
+    model.vy += 520 * seconds * (model.kind === 'bomber' ? 0.3 : 1);
+    model.x += model.vx * 0.9 * seconds;
+    model.y += model.vy * seconds;
+    this.rotation += this.spin * seconds;
+    this.trail(model.x, model.y, seconds, width * 0.13);
+
+    // A large aircraft explodes in several places on its way down.
+    const every = 0.34;
+    if (model.kind === 'bomber' && Math.floor(before / every) !== Math.floor(this.timer / every)) {
+      const along = (Math.random() - 0.5) * width * 0.7;
+      const at = [model.x + along, model.y - along * this.rotation] as const;
+      this.effects.fireball(...at, width * 0.4, 0.55, model.vx * 0.5, model.vy * 0.5);
+    }
+    if (this.timer > 0) return;
+    this.effects.breakUp(model.x, model.y, width, model.vx, model.vy);
+    this.hide();
+  }
+
+  private trail(x: number, y: number, seconds: number, size: number): void {
+    this.smokeTime -= seconds;
+    if (this.smokeTime > 0) return;
+    this.smokeTime = this.effects.rich ? 0.045 : 0.09;
+    this.effects.puff(x, y, 'dark', { from: size, to: size * 3, life: 0.7, alpha: 0.55, vx: 40 });
+    if (this.falling) this.effects.flame(x, y, size * 2);
+  }
+}

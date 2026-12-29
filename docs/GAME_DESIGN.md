@@ -26,12 +26,13 @@ objective. Rewards buy aircraft and upgrades.
 | --- | --- | --- |
 | Move | WASD or arrow keys | Optional: aircraft follows the pointer |
 | Primary gun | Space (hold) | Left button (hold) |
-| Missile | E | Right button |
-| Special ability | Shift | - |
+| Missile | Shift or E | Right button |
+| Special ability | Q (planned) | - |
 | Pause | Esc or P | Pause button |
 
-The original brief did not name a missile key. `E` is reachable from WASD; arrow
-key players can also use `Enter`.
+Phase 4 put the missile on Shift, so the special ability moves to Q. `E` launches a
+missile as well, because Windows offers its Sticky Keys after five presses of Shift.
+Mouse controls are not built yet.
 
 ## Flight model
 
@@ -50,13 +51,17 @@ key players can also use `Enter`.
 | Weapon | Role | Limit |
 | --- | --- | --- |
 | Machine gun | Constant damage | Heat: overheats if held too long |
-| Missile | Homing burst damage | Limited stock, refilled by pickups |
+| Missile | Burst damage in an area. Drifts a little towards a target ahead | 8 per flight, 0.9 s between launches. Pickups come later |
 | Special | One per aircraft | Cooldown |
 
 - **Health** does not regenerate. **Shield** absorbs damage first and recharges
   after 4 seconds without a hit.
-- After a hit the player has 0.6 seconds of invulnerability.
+- After a hit the player has 1 second of invulnerability. Phase 0 planned 0.6 s, which
+  was too short to get away from a bomber.
 - Colliding with an enemy damages both.
+- Bullets do 1 damage. A missile does 14, and 6 to everyone within 135 units.
+- Every enemy counts and scores once, however many shots hit it at the same moment.
+- The balance values are in `client/src/game/config/combat.ts`.
 
 ## Aircraft
 
@@ -74,16 +79,25 @@ Each aircraft has four upgrade tracks (gun, missiles, hull, engine) with 5 level
 
 ## Enemies
 
-| Class | Behaviour | First seen |
-| --- | --- | --- |
-| Scout | Flies in formation, light fire | Phase 4 |
-| Interceptor | Aims at the player, then dashes | Phase 6 |
-| Bomber | Slow, tough, drops mines | Phase 6 |
-| Gunship | Holds position, fires spreads | Phase 6 |
-| Missile carrier | Launches homing missiles that can be shot down | Phase 6 |
-| Ace | Dodges and mirrors the player | Phase 6 |
+| Class | Behaviour | Health | Points | Built in |
+| --- | --- | --- | --- | --- |
+| Scout | Flies in formation | 3 | 100 | Phase 4 |
+| Interceptor | Turns towards the player, then dashes | 8 | 250 | Phase 4 |
+| Bomber | Slow and tough | 32 | 600 | Phase 4 |
+| Gunship | Holds position, fires spreads | - | - | Phase 6 |
+| Missile carrier | Launches homing missiles that can be shot down | - | - | Phase 6 |
+| Ace | Dodges and mirrors the player | - | - | Phase 6 |
 
-Formations: line, V, wall, sine wave, pincer, and escort around a bomber.
+In Phase 4 enemies are targets: they fly, hunt and collide, but do not shoot. Their own
+weapons (light fire, mines) come with Phase 6.
+
+Formations built so far: sine wave, V, wall with gaps, and two lines that change places.
+Line, pincer and escort come later.
+
+Enemies arrive in waves. A wave has points to spend (3 at first, 1.7 more each time) and
+buys enemies with them, so later waves are larger, tougher, faster and closer together.
+Interceptors appear from wave 2 and bombers from wave 4. Everyone enters from outside the
+right edge, and never at the height of a player who is close to it.
 
 ## Bosses
 
@@ -106,6 +120,7 @@ Each boss has an entrance, a health bar, 2 or 3 phases, and one signature attack
 
 ## Score and rewards
 
+- Phase 4 counts the plain enemy value. The multiplier below is not built yet.
 - Score = enemy value x combo multiplier (1x to 5x). The combo drops when you are
   hit or go 3 seconds without a kill.
 - Credits come from kills, objectives and finishing without damage.

@@ -15,15 +15,25 @@ export const SKY_TEXTURE_HEIGHT = 256;
 
 type Paint = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
+/** Paints a texture once. Later calls with the same key do nothing. */
+export function makeTexture(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  paint: Paint,
+): void {
+  if (scene.textures.exists(key)) return;
+  const texture = scene.textures.createCanvas(key, width, height);
+  if (!texture) throw new Error(`Could not create the texture "${key}"`);
+  paint(texture.context, width, height);
+  texture.refresh();
+}
+
 /** Small soft textures that are cheaper to draw in code than to download. */
 export function createEffectTextures(scene: Phaser.Scene): void {
-  const make = (key: string, width: number, height: number, paint: Paint): void => {
-    if (scene.textures.exists(key)) return;
-    const texture = scene.textures.createCanvas(key, width, height);
-    if (!texture) throw new Error(`Could not create the texture "${key}"`);
-    paint(texture.context, width, height);
-    texture.refresh();
-  };
+  const make = (key: string, width: number, height: number, paint: Paint): void =>
+    makeTexture(scene, key, width, height, paint);
 
   make(EffectTexture.Sky, 2, SKY_TEXTURE_HEIGHT, () => undefined);
   make(EffectTexture.Glow, 256, 256, (ctx, w) => {
@@ -66,7 +76,7 @@ export function createEffectTextures(scene: Phaser.Scene): void {
   });
 }
 
-function radial(
+export function radial(
   ctx: CanvasRenderingContext2D,
   radius: number,
   stops: readonly (readonly [number, string])[],
@@ -150,7 +160,7 @@ function paintFlame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
 }
 
 /** Random numbers that are the same on every visit. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state * 16807) % 2147483647;

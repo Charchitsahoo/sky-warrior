@@ -3,8 +3,8 @@
 A 2D side-scrolling air combat game for the browser, built with React, TypeScript
 and Phaser 3.
 
-**Status:** Phase 3 of 13 (core flight). Press **Play now** to fly the Kestrel through
-an open sky. There are no weapons or enemies yet. See the [roadmap](docs/ROADMAP.md).
+**Status:** Phase 4 of 13 (weapons and combat). Press **Play now** to fight waves of
+enemy aircraft with a machine gun and missiles. See the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -37,8 +37,17 @@ Run these in the project's main folder.
 | S or arrow down | Dive | Next entry |
 | A or arrow left | Fall back | - |
 | D or arrow right | Move ahead | - |
+| Space (hold) | Machine gun | - |
+| Shift | Launch a missile (also E) | - |
 | Esc | Pause and resume (also P) | Go back |
 | Enter | - | Open or choose |
+
+The machine gun overheats if you hold it for more than about six seconds. You start with
+eight missiles, and there is no way to refill them yet. Flying into an enemy damages you
+both.
+
+Windows may ask about Sticky Keys when you press Shift five times in a row. Answer no, or
+use E instead.
 
 The game also pauses by itself when you switch to another window. You need a keyboard
 to fly; touch and mouse controls come later.

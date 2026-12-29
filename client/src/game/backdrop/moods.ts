@@ -59,7 +59,7 @@ const DUSK: Mood = {
 };
 
 const MENU: Record<Exclude<BackdropView, 'landing'>, Mood> = {
-  // Free flight looks the same in the menu and in the game.
+  // A quick battle looks the same in the menu and in the game.
   flight: { ...DAY, sunX: 0.8, sunY: 0.34 },
   // First light over the mountains.
   campaign: {

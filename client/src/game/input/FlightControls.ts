@@ -1,4 +1,4 @@
-import type { ControlSource, Steering } from './ControlSource';
+import type { Commands, ControlSource, Steering } from './ControlSource';
 
 /** Adds directions together and limits the result, so diagonals are not faster. */
 export function combineSteering(inputs: readonly Readonly<Steering>[]): Steering {
@@ -8,7 +8,7 @@ export function combineSteering(inputs: readonly Readonly<Steering>[]): Steering
   return { x: x / length, y: y / length };
 }
 
-/** Everything the player can steer with, as one direction. */
+/** Everything the player can steer and fire with, combined. */
 export class FlightControls {
   private readonly sources: readonly ControlSource[];
 
@@ -16,8 +16,13 @@ export class FlightControls {
     this.sources = sources;
   }
 
-  read(): Steering {
-    return combineSteering(this.sources.map((source) => source.read()));
+  read(): Commands {
+    const inputs = this.sources.map((source) => source.read());
+    return {
+      ...combineSteering(inputs),
+      fire: inputs.some(({ fire }) => fire),
+      missile: inputs.some(({ missile }) => missile),
+    };
   }
 
   destroy(): void {

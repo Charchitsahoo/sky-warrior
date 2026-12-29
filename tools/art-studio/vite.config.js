@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const OUTPUT = fileURLToPath(new URL('../../client/public/assets/menu/', import.meta.url));
+const ASSETS = fileURLToPath(new URL('../../client/public/assets/', import.meta.url));
+const FOLDERS = ['menu', 'combat'];
 
 /** Lets the page save finished images straight into the game's asset folder. */
 function saveRenders() {
@@ -11,8 +12,10 @@ function saveRenders() {
     name: 'save-renders',
     configureServer(server) {
       server.middlewares.use('/save', (req, res) => {
-        const name = path.basename(new URL(req.url, 'http://localhost').searchParams.get('name') ?? '');
-        if (req.method !== 'POST' || !/^[a-z0-9-]+\.(webp|json)$/.test(name)) {
+        const query = new URL(req.url, 'http://localhost').searchParams;
+        const name = path.basename(query.get('name') ?? '');
+        const folder = query.get('folder') ?? 'menu';
+        if (req.method !== 'POST' || !FOLDERS.includes(folder) || !/^[a-z0-9-]+\.(webp|json)$/.test(name)) {
           res.statusCode = 400;
           res.end('Bad request');
           return;
@@ -21,8 +24,9 @@ function saveRenders() {
         req.on('data', (chunk) => chunks.push(chunk));
         req.on('end', async () => {
           const data = Buffer.concat(chunks);
-          await mkdir(OUTPUT, { recursive: true });
-          await writeFile(path.join(OUTPUT, name), data);
+          const output = path.join(ASSETS, folder);
+          await mkdir(output, { recursive: true });
+          await writeFile(path.join(output, name), data);
           res.end(String(data.length));
         });
       });

@@ -1,4 +1,4 @@
-import type { ControlSource, Steering } from './ControlSource';
+import type { Commands, ControlSource, Steering } from './ControlSource';
 
 /** Uses key positions, not letters, so WASD also works on a French keyboard. */
 const DIRECTIONS: Partial<Record<string, Readonly<Steering>>> = {
@@ -11,6 +11,11 @@ const DIRECTIONS: Partial<Record<string, Readonly<Steering>>> = {
   KeyD: { x: 1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
 };
+
+const FIRE_KEY = 'Space';
+/** `E` as well, because Windows offers its Sticky Keys after five presses of Shift. */
+const MISSILE_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyE'];
+const GAME_KEYS = new Set([...Object.keys(DIRECTIONS), FIRE_KEY, ...MISSILE_KEYS]);
 
 /** Keys that would scroll the page. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
@@ -30,16 +35,19 @@ export class KeyboardSource implements ControlSource {
     document.addEventListener('visibilitychange', this.releaseAll);
   }
 
-  read(): Steering {
+  read(): Commands {
     let x = 0;
     let y = 0;
-    for (const code of new Set([...this.held, ...this.tapped])) {
+    const pressed = new Set([...this.held, ...this.tapped]);
+    // A held key launches one missile, not a whole series.
+    const missile = MISSILE_KEYS.some((code) => this.tapped.has(code));
+    for (const code of pressed) {
       x += DIRECTIONS[code]?.x ?? 0;
       y += DIRECTIONS[code]?.y ?? 0;
     }
     this.tapped.clear();
     // W and Arrow Up together are still one direction. W and S cancel each other.
-    return { x: Math.sign(x), y: Math.sign(y) };
+    return { x: Math.sign(x), y: Math.sign(y), fire: pressed.has(FIRE_KEY), missile };
   }
 
   destroy(): void {
@@ -54,11 +62,11 @@ export class KeyboardSource implements ControlSource {
     // Leave shortcuts such as Ctrl+S to the browser.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Held keys are also tracked while paused, so resuming continues at once.
-    if (DIRECTIONS[event.code]) {
-      this.held.add(event.code);
-      if (this.isActive()) this.tapped.add(event.code);
-    }
     const pressesButton = event.code === 'Space' && event.target instanceof HTMLButtonElement;
+    if (GAME_KEYS.has(event.code) && !pressesButton) {
+      this.held.add(event.code);
+      if (this.isActive() && !event.repeat) this.tapped.add(event.code);
+    }
     if (this.isActive() && SCROLL_KEYS.has(event.code) && !pressesButton) event.preventDefault();
   };
 

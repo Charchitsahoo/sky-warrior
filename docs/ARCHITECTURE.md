@@ -15,13 +15,13 @@ support. The two sides never call each other directly:
 - `GameEventBus` carries the overall status (loading, ready, error) to React.
 - `BackdropControls` tells the menu background what to show.
 - `FlightLink` belongs to one flight. React asks it for a pause or restart, and the
-  scene reports speed, altitude, hull and score through it.
+  scene reports its instruments, the weapons and the final result through it.
 
 ```mermaid
 flowchart LR
   subgraph Browser
     UI[React UI] -- pause, restart --> LINK[FlightLink]
-    LINK -- speed, altitude, hull, score --> UI
+    LINK -- instruments, weapons, score, result --> UI
     LINK <--> GAME[Phaser scenes]
     GAME -- loading, ready, error --> BUS[GameEventBus]
     BUS --> UI
@@ -62,7 +62,7 @@ client/                      Frontend, deployed to Vercel
       createGame.ts          Builds the Phaser game from config
       mountGame.ts           Starts and stops the game, reports its status
       gameProfile.ts         Which game to start: menu background, flight or test
-      FlightLink.ts          Connects one flight with its HUD and pause menu
+      FlightLink.ts          Connects one flight with its HUD, pause menu and result
       viewport.ts            How much of the world a screen of any shape shows
       SkyWarriorsGame.ts     Phaser.Game subclass with crash reporting
       fitCanvas.ts           Fixed 16:9 canvas for the engine test
@@ -72,16 +72,16 @@ client/                      Frontend, deployed to Vercel
       events/                Typed event bus
       scenes/                Boot, Preload, Sky (menus), Flight, Standby (engine test)
       input/                 Keyboard now, other devices later
-      entities/              Player and its flight physics. Later: Enemy, Boss
-      systems/               Camera. Phase 4+: Weapons, spawning, scoring
-      effects/               Phase 4+: Explosions, trails, weather
+      entities/              Player, its physics and health, and enemy behaviour
+      systems/               Combat rules, weapons, waves, collisions, camera
+      effects/               Draws the battle: bullets, enemies, explosions, smoke
     navigation/              Addresses such as #/menu/settings
     settings/                Settings in React state, shared through a context
     audio/                   Menu sounds, made in code
     ui/
       components/            Reusable UI pieces
       icons/                 Original line icons
-      flight/                HUD instruments and pause menu
+      flight/                HUD instruments, weapon panel, pause and result menu
       landing/               Landing page sections
       menu/                  Main menu, panels, settings
       screens/               Full screens
@@ -164,12 +164,30 @@ links work with about 40 lines of code and no server rules.
 Phaser is by far the largest file in the project. It is loaded on demand, so the
 loading screen appears immediately, and a failed download can show a useful error.
 
-### Object pools for bullets and particles (Phase 4)
-Bullets are reused instead of created and destroyed. This avoids memory churn,
-which is the usual cause of stutter in browser shooters.
+### Combat rules without Phaser
+`Combat` owns one battle: weapons, enemies, hits, health and score. It does not import
+Phaser. It reports what happens through `CombatEvents`, and `CombatDisplay` turns that into
+pictures. Tests can therefore play two minutes of battle in a fraction of a second, and
+the multiplayer server can use the same rules later.
 
-### Simple collisions (Phase 4)
-Simple boxes and circles are enough for a shooter and much cheaper than Matter.js.
+A restart creates a new `Combat`. Nothing has to be reset by hand, so nothing can be
+forgotten.
+
+### Object pools for bullets and particles
+All bullets, missiles, enemy pictures and particles are created when a flight starts and
+then reused: 32 bullets, 4 missiles, and at most about 300 particles. When a particle pool
+is busy, its oldest particle is taken. This avoids memory churn, which is the usual cause
+of stutter in browser shooters.
+
+### Simple collisions
+Boxes are enough for a shooter and much cheaper than Matter.js. A bullet can fly further
+in one frame than an aircraft is long, so `collision.ts` checks its whole path and not
+only its position. One method applies all damage and counts all points, which is why an
+enemy can only be destroyed once.
+
+### Everything uses the time of the scene
+No effect uses a Phaser timer or tween. Movement, firing, smoke and explosions all advance
+by the seconds passed to `update`, so pausing freezes the whole battle.
 
 ### The server decides multiplayer results (Phase 10-11)
 Clients send inputs, the server simulates and broadcasts the result. The client
@@ -211,13 +229,15 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 
 - 60 FPS in normal play, never below 45 FPS in a boss fight.
 - At most 150 draw calls and 400 live particles.
-- Textures no larger than 2048 x 2048, packed into atlases from Phase 4.
+- Textures no larger than 2048 x 2048. Each enemy type is one picture with all its frames.
 - First download under 2.5 MB, not counting music. The landing page uses about 2.1 MB,
   of which 1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page
-  appears, and the in-flight aircraft (0.25 MB) when a flight starts.
+  appears, and the in-flight aircraft (0.25 MB) and combat pictures (0.4 MB) when a flight starts.
 - Menus and game draw at most 2.3 million pixels per frame. Measured in flight on the
   reference machine: about 8 ms per frame at 1800 x 1013 and 10 ms at 2335 x 985, with
   16.7 ms available.
+- A heavy battle (nine enemies, constant fire, a missile every second) adds less than 1 ms:
+  10 ms per frame at 2022 x 1137, 11 draw calls, at most 243 particles.
 
 ## Dependencies
 

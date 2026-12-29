@@ -1,0 +1,30 @@
+.result {
+  margin: 0 0 clamp(0.5rem, 3vh, 1.75rem);
+  padding: 0 1.25rem;
+}
+
+.result div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: clamp(0.25rem, 1vh, 0.625rem) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.result dt {
+  color: var(--color-muted);
+}
+
+.result dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 5vh, 2.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* The score matters most. */
+.result div:first-child dd {
+  color: var(--color-dawn-bright);
+  font-size: clamp(2rem, 8vh, 3.75rem);
+}

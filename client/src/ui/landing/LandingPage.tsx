@@ -113,8 +113,8 @@ export function LandingPage({ controls, section }: LandingPageProps) {
                   cabinets. There is nothing to download or install.
                 </p>
                 <p>
-                  It is being built one stage at a time. This version gives you the
-                  Kestrel and an open sky to fly it in. Weapons and enemies come next.
+                  It is being built one stage at a time. This version arms the Kestrel with a
+                  machine gun and missiles, and sends the first enemies to meet you.
                 </p>
               </div>
             </div>
@@ -123,7 +123,7 @@ export function LandingPage({ controls, section }: LandingPageProps) {
           <Section
             id="features"
             title="Meet the Kestrel"
-            note="Your first aircraft, and how it will fight once combat opens."
+            note="Your first aircraft, and how it fights."
           >
             <AircraftDiagram />
           </Section>
@@ -131,7 +131,7 @@ export function LandingPage({ controls, section }: LandingPageProps) {
           <Section
             id="modes"
             title="Three ways to fly"
-            note="All three are in development. Free flight is open today."
+            note="All three are in development. Quick battle is open today."
           >
             <ModeBoard />
             <div className="landing__finale landing__start">

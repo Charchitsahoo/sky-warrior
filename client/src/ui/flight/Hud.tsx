@@ -1,15 +1,21 @@
 import { useEffect, useRef } from 'react';
+import { PLAYER } from '../../game/config/combat';
 import type { FlightLink } from '../../game/FlightLink';
 import { IconButton } from '../components/IconButton';
 import { PauseIcon } from '../icons/icons';
 import { ControlKeys } from './ControlKeys';
 import type { TapeHandle } from './Tape';
 import { Tape } from './Tape';
+import type { WeaponPanelHandle } from './WeaponPanel';
+import { WeaponPanel } from './WeaponPanel';
 import './Hud.css';
+
+/** The title until the first wave arrives. */
+const BATTLE_NAME = 'Quick battle';
 
 interface HudProps {
   link: FlightLink;
-  /** True while the pause menu is open, so the keyboard cannot reach this layer. */
+  /** True while a menu is open, so the keyboard cannot reach this layer. */
   inert: boolean;
   onPause: () => void;
 }
@@ -24,27 +30,42 @@ export function Hud({ link, inert, onPause }: HudProps) {
   const hull = useRef<HTMLDivElement>(null);
   const hullText = useRef<HTMLSpanElement>(null);
   const score = useRef<HTMLSpanElement>(null);
+  const wave = useRef<HTMLHeadingElement>(null);
+  const kills = useRef<HTMLSpanElement>(null);
+  const weapons = useRef<WeaponPanelHandle>(null);
+  const hurt = useRef<HTMLDivElement>(null);
 
   useEffect(
     () =>
       link.onTelemetry((now) => {
         speed.current?.show(now.speedKmh);
         altitude.current?.show(now.altitudeFeet);
+        weapons.current?.show(now);
         hull.current?.style.setProperty('--level', String(now.hull));
+        hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
+        hurt.current?.style.setProperty('opacity', now.hurt.toFixed(2));
         write(hullText.current, `${Math.round(now.hull * 100)}%`);
         write(score.current, String(now.score).padStart(6, '0'));
+        write(kills.current, String(now.kills));
+        write(wave.current, now.wave > 0 ? `Wave ${now.wave}` : BATTLE_NAME);
       }),
     [link],
   );
 
   return (
     <div className="hud" inert={inert}>
-      <div className="hud__hull">
+      <div ref={hurt} className="hud__hurt" aria-hidden="true" />
+      <div ref={hull} className="hud__hull">
         <span>Hull</span>
-        <div ref={hull} className="hud__bar" />
+        <div className="hud__bar" />
         <span ref={hullText}>100%</span>
       </div>
-      <h1 className="hud__mission">Free flight</h1>
+      <div className="hud__mission">
+        <h1 ref={wave}>{BATTLE_NAME}</h1>
+        <p>
+          <span ref={kills}>0</span> destroyed
+        </p>
+      </div>
       <div className="hud__score">
         <span>Score</span>
         <span ref={score} className="hud__digits">
@@ -56,7 +77,10 @@ export function Hud({ link, inert, onPause }: HudProps) {
       </div>
 
       <Tape ref={speed} name="Speed" unit="km/h" side="left" from={400} to={1400} step={100} />
-      <ControlKeys />
+      <div className="hud__middle">
+        <ControlKeys />
+        <WeaponPanel ref={weapons} />
+      </div>
       <Tape
         ref={altitude}
         name="Altitude"

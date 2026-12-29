@@ -24,6 +24,18 @@
   text-align: center;
 }
 
+/* Enough time to read them. After that the space belongs to the battle. */
+.keys__list {
+  animation: keys-leave 900ms 16s forwards;
+}
+
+@keyframes keys-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 .keys .keys__touch {
   display: none;
 }

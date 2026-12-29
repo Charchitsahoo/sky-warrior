@@ -8,7 +8,7 @@ interface MenuItem {
 }
 
 export const MENU_ITEMS: readonly MenuItem[] = [
-  { id: 'flight', label: 'Free flight', hint: 'An open sky, and nobody shooting back.' },
+  { id: 'flight', label: 'Quick battle', hint: 'Enemy aircraft in waves. Last as long as you can.' },
   { id: 'campaign', label: 'Campaign', hint: 'Nine missions, three skies, three bosses.' },
   { id: 'endless', label: 'Endless survival', hint: 'One life against waves that never stop.' },
   { id: 'hangar', label: 'Aircraft hangar', hint: 'Choose, upgrade and repaint your aircraft.' },

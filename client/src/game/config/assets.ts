@@ -48,6 +48,18 @@ export function aircraftAssets(view: AircraftView): Asset[] {
   return [{ type: 'json', key, path: `assets/menu/${key}.json` }, ...frames];
 }
 
+/** Pictures with many frames in one file. `SHEET_DATA_KEY` describes where each one is. */
+export const SheetKey = {
+  Scout: 'scout',
+  Interceptor: 'interceptor',
+  Bomber: 'bomber',
+  Missile: 'missile',
+  Debris: 'debris',
+  Explosion: 'explosion',
+} as const;
+export type SheetKey = (typeof SheetKey)[keyof typeof SheetKey];
+export const SHEET_DATA_KEY = 'combat-sheets';
+
 /** Needed by the engine test picture. */
 export const ENGINE_TEST_ASSETS: readonly Asset[] = [
   { type: 'svg', key: TextureKey.Emblem, path: 'assets/images/emblem.svg' },
@@ -72,4 +84,13 @@ export const BACKDROP_ASSETS: readonly Asset[] = [...SKY_ASSETS, ...aircraftAsse
 export const MENU_ASSETS: readonly Asset[] = aircraftAssets('hero');
 
 /** Needed before a flight can start. */
-export const FLIGHT_ASSETS: readonly Asset[] = [...SKY_ASSETS, ...aircraftAssets('flight')];
+export const FLIGHT_ASSETS: readonly Asset[] = [
+  ...SKY_ASSETS,
+  ...aircraftAssets('flight'),
+  { type: 'json', key: SHEET_DATA_KEY, path: 'assets/combat/sheets.json' },
+  ...Object.values(SheetKey).map((key): Asset => ({
+    type: 'image',
+    key,
+    path: `assets/combat/${key}.webp`,
+  })),
+];
