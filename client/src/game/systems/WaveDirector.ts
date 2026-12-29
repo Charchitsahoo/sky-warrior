@@ -10,6 +10,8 @@ export interface Spawn {
   goal: number;
   phase: number;
   pace: number;
+  /** Multiplies the health of the enemy. */
+  toughness: number;
 }
 
 interface PlannedSpawn extends Spawn {
@@ -96,13 +98,17 @@ export function clearOf(player: Readonly<Place>, height: number): number {
 
 export function planWave(wave: number, random: () => number): PlannedSpawn[] {
   const pace = Math.min(WAVES.topSpeedFactor, 1 + WAVES.speedPerWave * (wave - 1));
+  const toughness = Math.min(
+    WAVES.topToughness,
+    1 + WAVES.toughnessPerWave * Math.max(0, wave - WAVES.toughFrom + 1),
+  );
   let budget = WAVES.budget + WAVES.budgetPerWave * (wave - 1);
   let at = 0;
   const plan: PlannedSpawn[] = [];
   const add = (kind: EnemyKind, delay: number, values: Partial<Spawn> & { height: number }): void => {
     budget -= ENEMIES[kind].threat;
     plan.push({
-      kind, pattern: 'straight', phase: 0, pace, goal: values.height, ...values,
+      kind, pattern: 'straight', phase: 0, pace, toughness, goal: values.height, ...values,
       height: Math.min(1, Math.max(0, values.height)),
       at: at + delay,
     });

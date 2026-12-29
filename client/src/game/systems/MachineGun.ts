@@ -1,4 +1,5 @@
 import { GUN } from '../config/combat';
+import type { Weapon } from '../config/powerups';
 
 export type GunStatus = 'ready' | 'firing' | 'overheated';
 
@@ -22,8 +23,16 @@ export class MachineGun {
   /**
    * Calls `shoot` for every shot of this frame. `late` is how long ago the shot should
    * have left the barrel, so the rate of fire is the same at any frame rate.
+   *
+   * `haste` multiplies the rate of fire. It does not make the gun hotter.
    */
-  update(trigger: boolean, seconds: number, shoot: (late: number) => void): void {
+  update(
+    trigger: boolean,
+    seconds: number,
+    weapon: Readonly<Pick<Weapon, 'interval' | 'heating'>>,
+    haste: number,
+    shoot: (late: number) => void,
+  ): void {
     if (this.overheated && this.currentHeat <= GUN.resumeHeat) this.overheated = false;
     const wasFiring = this.firing;
     this.firing = trigger && !this.overheated;
@@ -36,10 +45,11 @@ export class MachineGun {
       this.currentHeat = Math.max(0, this.currentHeat - GUN.cooling * seconds);
       return;
     }
+    const interval = weapon.interval / haste;
     while (this.wait <= 0 && !this.overheated) {
       shoot(-this.wait);
-      this.wait += GUN.interval;
-      this.currentHeat = Math.min(1, this.currentHeat + GUN.heatPerShot);
+      this.wait += interval;
+      this.currentHeat = Math.min(1, this.currentHeat + weapon.heating * interval);
       this.overheated = this.currentHeat >= 1;
     }
   }

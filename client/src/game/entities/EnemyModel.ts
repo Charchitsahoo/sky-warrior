@@ -18,6 +18,8 @@ export interface Course {
   goal: number;
   /** Multiplies the normal speed. */
   pace: number;
+  /** Multiplies the normal health. */
+  toughness: number;
   /** Where in its swing a weaving enemy starts, in radians. */
   phase: number;
 }
@@ -30,6 +32,8 @@ const HUNT_DISTANCE = 430;
 const DASH_HEIGHT = 24;
 /** A dash hardly steers any more, so the player can still get out of the way. */
 const DASH_CLIMB = 55;
+/** An aircraft without power: share of its speed, and how fast it sinks. */
+const DRIFT = { speed: 0.3, sink: 42 } as const;
 
 /** One enemy without any pictures: where it is, how it moves, what it can take. */
 export class EnemyModel {
@@ -45,15 +49,18 @@ export class EnemyModel {
   lastX: number;
   lastY: number;
   private readonly course: Readonly<Course>;
+  private readonly full: number;
   private points: number;
   private age = 0;
   private dashing = false;
+  private stunned = 0;
 
   constructor(course: Readonly<Course>) {
     this.course = course;
     this.kind = course.kind;
     this.stats = ENEMIES[course.kind];
-    this.points = this.stats.health;
+    this.full = Math.round(this.stats.health * course.toughness);
+    this.points = this.full;
     this.x = this.lastX = course.x;
     this.y = this.lastY = course.y;
     this.vx = -this.stats.speed * course.pace;
@@ -62,7 +69,17 @@ export class EnemyModel {
 
   /** From 0 to 1. */
   get health(): number {
-    return this.points / this.stats.health;
+    return this.points / this.full;
+  }
+
+  /** Damage it can still take. */
+  get strength(): number {
+    return this.points;
+  }
+
+  /** True while its systems are knocked out: it slows down, sinks and chases nobody. */
+  get disabled(): boolean {
+    return this.stunned > 0;
   }
 
   get destroyed(): boolean {
@@ -77,23 +94,30 @@ export class EnemyModel {
   ): void {
     this.lastX = this.x;
     this.lastY = this.y;
-    this.age += seconds;
+    this.stunned = Math.max(0, this.stunned - seconds);
+    if (!this.disabled) this.age += seconds;
 
-    let vy = this.wantedClimb(target);
+    let vy = this.disabled ? DRIFT.sink : this.wantedClimb(target);
     // The player is always inside the screen, so a hunter needs no limits.
-    if (vy === 0 || this.course.pattern !== 'hunt') {
+    if (vy === 0 || this.disabled || this.course.pattern !== 'hunt') {
       if (this.y < limits.top) vy = Math.max(vy, 60);
       if (this.y > limits.bottom) vy = Math.min(vy, -60);
     }
     this.vy += (vy - this.vy) * (1 - Math.exp(-4 * seconds));
 
-    const vx = -this.stats.speed * this.course.pace * this.haste(target);
+    const haste = this.disabled ? DRIFT.speed : this.haste(target);
+    const vx = -this.stats.speed * this.course.pace * haste;
     this.vx += (vx - this.vx) * (1 - Math.exp(-3 * seconds));
 
     this.x += this.vx * seconds;
     this.y += this.vy * seconds;
     this.box.x = this.x;
     this.box.y = this.y;
+  }
+
+  disable(seconds: number): void {
+    this.stunned = Math.max(this.stunned, seconds);
+    this.dashing = false;
   }
 
   /** Returns true for the hit that destroys it, and never again after that. */

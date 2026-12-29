@@ -56,6 +56,7 @@ export const SheetKey = {
   Missile: 'missile',
   Debris: 'debris',
   Explosion: 'explosion',
+  PowerUps: 'powerups',
 } as const;
 export type SheetKey = (typeof SheetKey)[keyof typeof SheetKey];
 export const SHEET_DATA_KEY = 'combat-sheets';

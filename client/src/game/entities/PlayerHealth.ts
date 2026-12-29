@@ -24,6 +24,15 @@ export class PlayerHealth {
     this.safe = Math.max(0, this.safe - seconds);
   }
 
+  /** Nothing can hurt the player for at least this long. */
+  protect(seconds: number): void {
+    this.safe = Math.max(this.safe, seconds);
+  }
+
+  repair(amount: number): void {
+    if (!this.destroyed) this.points = Math.min(PLAYER.health, this.points + amount);
+  }
+
   hit(damage: number): HitResult {
     if (this.destroyed || this.protected) return 'ignored';
     this.points = Math.max(0, this.points - damage);

@@ -1,4 +1,6 @@
 import type { BackdropQuality } from './backdrop/BackdropControls';
+import type { AbilityKind, BuffKind, WeaponLevel } from './config/powerups';
+import type { Pickup, Refusal } from './systems/Combat';
 import type { GunStatus } from './systems/MachineGun';
 
 /** What the instruments show. */
@@ -14,6 +16,7 @@ export interface Telemetry {
   kills: number;
   /** 0 until the first enemies appear. */
   wave: number;
+  level: WeaponLevel;
   gun: GunStatus;
   /** Temperature of the gun from 0 to 1. */
   heat: number;
@@ -21,8 +24,13 @@ export interface Telemetry {
   missiles: number;
   /** How far the next missile is ready, from 0 to 1. */
   missileReady: number;
-  /** True for a moment after an attempt to launch without a missile. */
-  missileRefused: boolean;
+  /** Seconds left, and the same as a share from 1 to 0. */
+  buffs: Readonly<Record<BuffKind, { left: number; share: number }>>;
+  /** Uses left, how far the next one is ready from 0 to 1, and the seconds until then. */
+  abilities: Readonly<Record<AbilityKind, { left: number; readiness: number; waiting: number }>>;
+  pickup: Pickup | null;
+  /** Set for a moment after the player asked for something that is not possible. */
+  refusal: Refusal | null;
 }
 
 /** What is shown after the player was destroyed. Only kept until the next flight. */
@@ -45,6 +53,7 @@ export class FlightLink {
   private isPaused = false;
   private flight = 1;
   private ending: FlightResult | null = null;
+  private requests: AbilityKind[] = [];
   private readonly stateListeners = new Set<() => void>();
   private readonly telemetryListeners = new Set<(telemetry: Telemetry) => void>();
 
@@ -67,6 +76,18 @@ export class FlightLink {
     this.reducedMotion = reducedMotion;
   }
 
+  /** An ability button was pressed. Does nothing while the battle stands still. */
+  requestAbility(ability: AbilityKind): void {
+    if (!this.isPaused && !this.ending) this.requests.push(ability);
+  }
+
+  /** Called by the scene once per frame. Every request is returned once. */
+  takeRequests(): readonly AbilityKind[] {
+    const { requests } = this;
+    if (requests.length > 0) this.requests = [];
+    return requests;
+  }
+
   setPaused(paused: boolean): void {
     if (paused === this.isPaused || this.ending) return;
     this.isPaused = paused;
@@ -77,6 +98,7 @@ export class FlightLink {
     this.flight += 1;
     this.isPaused = false;
     this.ending = null;
+    this.requests = [];
     this.announce();
   }
 

@@ -71,17 +71,17 @@ client/                      Frontend, deployed to Vercel
       config/                Constants and balance values, no logic
       events/                Typed event bus
       scenes/                Boot, Preload, Sky (menus), Flight, Standby (engine test)
-      input/                 Keyboard now, other devices later
-      entities/              Player, its physics and health, and enemy behaviour
-      systems/               Combat rules, weapons, waves, collisions, camera
-      effects/               Draws the battle: bullets, enemies, explosions, smoke
+      input/                 Keyboard and HUD buttons, other devices later
+      entities/              Player, its physics and health, enemies, power-ups
+      systems/               Combat rules, weapons, abilities, waves, collisions, camera
+      effects/               Draws the battle: bullets, laser, shield, EMP, explosions
     navigation/              Addresses such as #/menu/settings
     settings/                Settings in React state, shared through a context
     audio/                   Menu sounds, made in code
     ui/
       components/            Reusable UI pieces
       icons/                 Original line icons
-      flight/                HUD instruments, weapon panel, pause and result menu
+      flight/                HUD: instruments, weapons, abilities, power-ups, menus
       landing/               Landing page sections
       menu/                  Main menu, panels, settings
       screens/               Full screens
@@ -134,7 +134,7 @@ run the same code later.
 
 ### Input from any device
 The scene asks `FlightControls` for one direction per frame. The keyboard is one
-`ControlSource`. Mouse, touch or gamepad support means writing another one; the
+`ControlSource`, the ability buttons of the HUD are another (`ButtonSource`). Mouse, touch or gamepad support means writing another one; the
 aircraft does not change. Keys are read by position, so WASD also works on a French
 keyboard.
 
@@ -170,12 +170,17 @@ Phaser. It reports what happens through `CombatEvents`, and `CombatDisplay` turn
 pictures. Tests can therefore play two minutes of battle in a fraction of a second, and
 the multiplayer server can use the same rules later.
 
+`Combat` puts the pieces together, and each piece has a file of its own: `MachineGun`,
+`Magazine` (missiles and abilities), `MissileStrike`, `EmpPulse`, `Buffs` (effects that run
+out), `PowerUpDirector` (which power-up falls when) and `WaveDirector`. Weapon levels are
+only data in `config/powerups.ts`: volleys of shots with an angle and a damage, or a beam.
+
 A restart creates a new `Combat`. Nothing has to be reset by hand, so nothing can be
 forgotten.
 
 ### Object pools for bullets and particles
 All bullets, missiles, enemy pictures and particles are created when a flight starts and
-then reused: 32 bullets, 4 missiles, and at most about 300 particles. When a particle pool
+then reused: 72 bullets, 10 missiles, 3 power-ups, and at most about 400 particles. When a particle pool
 is busy, its oldest particle is taken. This avoids memory churn, which is the usual cause
 of stutter in browser shooters.
 
@@ -232,12 +237,16 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 - Textures no larger than 2048 x 2048. Each enemy type is one picture with all its frames.
 - First download under 2.5 MB, not counting music. The landing page uses about 2.1 MB,
   of which 1.6 MB is artwork. The menu aircraft (0.3 MB) loads after the landing page
-  appears, and the in-flight aircraft (0.25 MB) and combat pictures (0.4 MB) when a flight starts.
+  appears, and the in-flight aircraft (0.25 MB) and combat pictures (0.55 MB) when a flight starts.
 - Menus and game draw at most 2.3 million pixels per frame. Measured in flight on the
   reference machine: about 8 ms per frame at 1800 x 1013 and 10 ms at 2335 x 985, with
   16.7 ms available.
 - A heavy battle (nine enemies, constant fire, a missile every second) adds less than 1 ms:
   10 ms per frame at 2022 x 1137, 11 draw calls, at most 243 particles.
+- Everything of Phase 5 at once (two strikes, two EMP blasts, shield, triple spread with rapid
+  fire and double damage, twelve enemies): 11 to 16 ms per frame in two runs, where the empty
+  sky took 10 to 11 ms. The game's own code needs about 1.5 ms of that. 10 draw calls, at most
+  312 particles.
 
 ## Dependencies
 

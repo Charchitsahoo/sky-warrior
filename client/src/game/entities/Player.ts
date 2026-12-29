@@ -15,8 +15,8 @@ const ARRIVAL = 1.5;
 /** Seconds of red light after a hit. */
 const HURT = 0.45;
 
-/** Gun barrels and missile rails, measured from the middle of the aircraft. */
-const GUNS = [{ x: 40, y: 8 }, { x: 34, y: -9 }] as const;
+/** Near wing, far wing and nose, and the missile rails, from the middle of the aircraft. */
+const GUNS = [{ x: 40, y: 8 }, { x: 34, y: -9 }, { x: 93, y: 0 }] as const;
 const RAILS = [{ x: -48, y: 27 }, { x: -14, y: 18 }] as const;
 
 function boundsFor(view: View): Bounds {

@@ -8,11 +8,22 @@ export const CombatTexture = {
   Fire: 'fx-fire',
   Spark: 'fx-spark',
   Ring: 'fx-ring',
+  StrongTracer: 'fx-tracer-strong',
+  Halo: 'fx-halo',
+  Glint: 'fx-glint',
+  Shield: 'fx-shield',
+  Beam: 'fx-beam',
+  LaserSource: 'fx-laser-source',
+  Shock: 'fx-shock',
+  Arc: 'fx-arc',
 } as const;
 
 /** Small textures for weapons and explosions, painted once when a flight starts. */
 export function createCombatTextures(scene: Phaser.Scene): void {
-  makeTexture(scene, CombatTexture.Tracer, 256, 32, paintTracer);
+  makeTexture(scene, CombatTexture.Tracer, 256, 32, (ctx, w, h) => paintTracer(ctx, w, h, [120, 20]));
+  makeTexture(scene, CombatTexture.StrongTracer, 256, 32, (ctx, w, h) =>
+    paintTracer(ctx, w, h, [16, 62]),
+  );
   makeTexture(scene, CombatTexture.Muzzle, 128, 96, paintMuzzle);
   makeTexture(scene, CombatTexture.Smoke, 128, 128, paintSmoke);
   makeTexture(scene, CombatTexture.Fire, 96, 96, (ctx, w) => {
@@ -41,6 +52,39 @@ export function createCombatTextures(scene: Phaser.Scene): void {
     ]);
     ctx.fillRect(0, 0, w, w);
   });
+  createPowerTextures(scene);
+}
+
+/** Textures for power-ups, the laser and the special abilities. */
+function createPowerTextures(scene: Phaser.Scene): void {
+  makeTexture(scene, CombatTexture.Halo, 192, 192, paintHalo);
+  makeTexture(scene, CombatTexture.Glint, 48, 48, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const [dx, dy] = [Math.abs(x * 2 - 1), Math.abs(y)];
+      const cross = Math.max(0, 1 - dx - dy * 7) + Math.max(0, 1 - dy - dx * 7);
+      return [255, 255, 255, cross * 1.3 + Math.exp(-((Math.hypot(dx, dy) / 0.22) ** 2))];
+    });
+  });
+  makeTexture(scene, CombatTexture.Shield, 320, 320, paintShield);
+  makeTexture(scene, CombatTexture.Beam, 16, 64, (ctx, w, h) => {
+    paint(ctx, w, h, (_x, y) => {
+      const core = Math.exp(-((y / 0.2) ** 2));
+      const glow = Math.exp(-((y / 0.5) ** 2)) * (1 - Math.abs(y));
+      return [150 + 105 * core, 40 + 215 * core, 255, core + glow * 0.95];
+    });
+  });
+  makeTexture(scene, CombatTexture.LaserSource, 128, 128, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const [dx, dy] = [x * 2 - 1, y];
+      const distance = Math.hypot(dx, dy);
+      const rays = 0.5 + 0.5 * Math.cos(Math.atan2(dy, dx) * 6);
+      const core = Math.exp(-((distance / 0.26) ** 2));
+      const glow = Math.max(0, 1 - distance / (0.5 + 0.5 * rays)) ** 1.4;
+      return [150 + 105 * core, 50 + 205 * core, 255, core + glow * 0.9];
+    });
+  });
+  makeTexture(scene, CombatTexture.Shock, 448, 448, paintShock);
+  makeTexture(scene, CombatTexture.Arc, 160, 160, paintArcs);
 }
 
 /** Colours every pixel. `x` runs from 0 to 1, `y` from -1 to 1, and alpha from 0 to 1. */
@@ -64,15 +108,109 @@ function paint(
  * A bullet with its trail. The head is at the right. The orange edge keeps it visible
  * in front of a bright sky, where a white light alone would disappear.
  */
-function paintTracer(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+function paintTracer(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  [green, blue]: readonly [green: number, blue: number],
+): void {
   paint(ctx, w, h, (x, y) => {
     const head = Math.min(1, (1 - x) / 0.07);
     const trail = x ** 1.9 * Math.sqrt(Math.max(0, head));
     const width = 0.16 + 0.42 * x;
     const core = Math.exp(-((y / (width * 0.42)) ** 2)) * trail;
     const glow = Math.exp(-((y / width) ** 2)) * trail;
-    return [255, 120 + 60 * glow + 110 * core, 20 + 235 * core ** 1.5, glow * 0.85 + core];
+    const light = 60 * glow + (195 - green) * core;
+    return [255, green + light, blue + (255 - blue) * core ** 1.5, glow * 0.85 + core];
   });
+}
+
+/** Soft light with rays behind a power-up. White, so it can be tinted. */
+function paintHalo(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  paint(ctx, w, h, (x, y) => {
+    const [dx, dy] = [x * 2 - 1, y];
+    const distance = Math.hypot(dx, dy);
+    const edge = Math.max(0, 1 - distance);
+    const rays = 0.5 + 0.5 * Math.cos(Math.atan2(dy, dx) * 8);
+    const ring = Math.exp(-(((distance - 0.62) / 0.03) ** 2));
+    const light = edge ** 1.1 * (0.75 + 0.6 * rays * Math.min(1, distance * 2)) + ring * 0.5;
+    return [255, 255, 255, light * Math.min(1, edge * 6)];
+  });
+}
+
+/** A bubble: clear in the middle, a honeycomb towards the edge, and a bright rim. */
+function paintShield(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const cell = 0.17;
+  paint(ctx, w, h, (x, y) => {
+    const [dx, dy] = [x * 2 - 1, y];
+    const distance = Math.hypot(dx, dy);
+    if (distance >= 1) return [0, 0, 0, 0];
+    // The honeycomb gets narrower towards the edge, as on a ball.
+    const round = distance > 0 ? Math.asin(distance) / distance : 1;
+    const comb = honeycomb((dx * round) / cell, (dy * round) / cell);
+    const edge = distance ** 5;
+    const rim = Math.exp(-(((distance - 0.955) / 0.026) ** 2));
+    const outline = Math.exp(-(((distance - 0.985) / 0.018) ** 2));
+    const shine = Math.max(0, -dy - 0.45) * Math.exp(-(((distance - 0.86) / 0.07) ** 2));
+    const light = Math.min(1, rim + comb * 0.45 + shine);
+    const alpha = 0.07 + edge * 0.34 + comb * (0.1 + 0.4 * distance ** 3) + rim * 0.9 + outline * 0.7;
+    return [36 + 210 * light, 132 + 118 * light, 255, alpha * Math.min(1, (1 - distance) * 60)];
+  });
+}
+
+/** 1 on the walls between six-sided cells, 0 inside them. */
+function honeycomb(x: number, y: number): number {
+  const height = Math.sqrt(3);
+  const wrap = (value: number, size: number): number => value - size * Math.round(value / size);
+  const [ax, ay] = [wrap(x, 1), wrap(y, height)];
+  const [bx, by] = [wrap(x - 0.5, 1), wrap(y - height / 2, height)];
+  const [cx, cy] = ax * ax + ay * ay < bx * bx + by * by ? [ax, ay] : [bx, by];
+  const wall = 0.5 - Math.max(Math.abs(cx), Math.abs(cx) * 0.5 + Math.abs(cy) * (height / 2));
+  return Math.exp(-((wall / 0.055) ** 2));
+}
+
+/** An electric ring: several crooked lines around a glowing edge. */
+function paintShock(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  paint(ctx, w, h, (x, y) => {
+    const [dx, dy] = [x * 2 - 1, y];
+    const distance = Math.hypot(dx, dy);
+    if (distance >= 1) return [0, 0, 0, 0];
+    const angle = Math.atan2(dy, dx);
+    const line = (middle: number, swing: number, seed: number): number => {
+      const crooked =
+        Math.sin(angle * 7 + seed) + Math.sin(angle * 17 - seed * 2) * 0.7 +
+        Math.asin(Math.sin(angle * 41 + seed * 3)) * 0.35;
+      return Math.exp(-(((distance - middle - swing * crooked) / 0.009) ** 2));
+    };
+    const bolts = Math.min(1, line(0.9, 0.016, 1) + line(0.87, 0.026, 2.4) * 0.8 + line(0.8, 0.036, 4) * 0.5);
+    const edge = Math.exp(-(((distance - 0.9) / 0.055) ** 2));
+    const inside = distance ** 6 * 0.22;
+    const alpha = (bolts + edge * 0.6 + inside) * Math.min(1, (1 - distance) * 40);
+    return [70 + 185 * bolts, 84 + 171 * bolts, 255, alpha];
+  });
+}
+
+/** Lightning that jumps over an aircraft without power. */
+function paintArcs(ctx: CanvasRenderingContext2D, w: number): void {
+  const random = seeded(91);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 5; i++) {
+    const start = random() * Math.PI * 2;
+    const path = new Path2D();
+    for (let step = 0; step <= 7; step++) {
+      const angle = start + step * 0.24;
+      const distance = w * (0.2 + 0.24 * random());
+      const [x, y] = [w / 2 + Math.cos(angle) * distance, w / 2 + Math.sin(angle) * distance];
+      if (step) path.lineTo(x, y);
+      else path.moveTo(x, y);
+    }
+    for (const [color, width] of [['rgba(64,72,255,0.5)', 8], ['rgba(120,150,255,0.9)', 4], ['#fff', 1.8]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+  }
 }
 
 /** A star-shaped flash. The barrel is at the left. */

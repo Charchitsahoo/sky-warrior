@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { MenuItemId } from '../../navigation/routes';
 
 /** Original line icons on a 32 by 32 grid. They are decorative; buttons carry the text. */
-function Icon({ children }: { children: ReactNode }) {
+export function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
       className="icon"

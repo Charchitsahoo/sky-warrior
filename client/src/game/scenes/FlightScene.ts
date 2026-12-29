@@ -9,7 +9,8 @@ import { Player } from '../entities/Player';
 import type { GameEventBus } from '../events/GameEventBus';
 import { REFIT_CANVAS } from '../fillCanvas';
 import type { FlightLink } from '../FlightLink';
-import type { Commands } from '../input/ControlSource';
+import { ButtonSource } from '../input/ButtonSource';
+import { NO_COMMANDS } from '../input/ControlSource';
 import { FlightControls } from '../input/FlightControls';
 import { KeyboardSource } from '../input/KeyboardSource';
 import { Combat } from '../systems/Combat';
@@ -24,9 +25,6 @@ const ARRIVAL_FLOW = 5;
 
 /** How far the landscape rises between the highest and lowest position. */
 const ALTITUDE_RANGE = 0.42;
-
-/** After the player is destroyed, nobody holds the stick any more. */
-const NO_COMMANDS: Commands = { x: 0, y: 0, fire: false, missile: false };
 
 /** The battle in the sky. `Combat` has the rules, this connects them to the screen. */
 export class FlightScene extends Phaser.Scene {
@@ -64,7 +62,10 @@ export class FlightScene extends Phaser.Scene {
     this.layers = new SkyLayers(this, FLIGHT_SCENERY);
     this.player = new Player(this, this.view, this.link.reducedMotion);
     this.altitude = this.player.place.y * ALTITUDE_RANGE;
-    this.controls = new FlightControls([new KeyboardSource(() => !this.link.paused && !this.link.result)]);
+    this.controls = new FlightControls([
+      new KeyboardSource(() => !this.link.paused && !this.link.result),
+      new ButtonSource(this.link),
+    ]);
     this.flightCamera = new FlightCamera(this.cameras.main);
     this.display = new CombatDisplay(this, this.player, {
       shake: (strength) => this.flightCamera.shake(strength),
@@ -103,6 +104,7 @@ export class FlightScene extends Phaser.Scene {
     this.clock += seconds;
     // Always read, so that nothing pressed after the end is kept for later.
     const pressed = this.controls.read();
+    // After the player is destroyed, nobody holds the stick any more.
     const commands = this.combat.health.destroyed ? NO_COMMANDS : pressed;
     this.player.update(commands, seconds, this.clock, this.link.reducedMotion);
     this.combat.update(commands, this.player, this.view, seconds);
@@ -124,14 +126,20 @@ export class FlightScene extends Phaser.Scene {
     const rich = this.quality === 'high' && !still;
     this.layers.update(mood, this.altitude, this.flow, seconds, this.clock, rich);
     player.draw(this.clock, seconds, mood.aircraft, still, combat.health);
-    this.display.update(combat, seconds, { clock: this.clock, tint: mood.aircraft, rich, still });
+    this.display.update(combat, seconds, {
+      clock: this.clock,
+      tint: mood.aircraft,
+      rich,
+      still,
+      width: view.width,
+    });
     this.flightCamera.update(view, x * 2 - 1, y * 2 - 1, player.speed, seconds, still);
   }
 
   private report(): void {
     const { player, combat, link } = this;
     const { lowestFeet, highestFeet, cruiseSpeedKmh, speedRangeKmh } = FLIGHT;
-    const { score, kills, wave, gun, rack, health } = combat;
+    const { score, kills, wave, gun, rack, health, buffs } = combat;
     link.report({
       speedKmh: cruiseSpeedKmh + speedRangeKmh * player.speed,
       altitudeFeet: highestFeet - (highestFeet - lowestFeet) * player.place.y,
@@ -144,7 +152,11 @@ export class FlightScene extends Phaser.Scene {
       heat: gun.heat,
       missiles: rack.left,
       missileReady: rack.readiness,
-      missileRefused: combat.missileRefused,
+      level: combat.level,
+      buffs: { shield: buffs.state('shield'), rapid: buffs.state('rapid'), double: buffs.state('double') },
+      abilities: combat.abilities,
+      pickup: combat.pickup,
+      refusal: combat.refusal,
     });
     if (combat.over) link.finish({ score, kills, wave });
   }

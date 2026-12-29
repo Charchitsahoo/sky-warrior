@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { PLAYER } from '../../game/config/combat';
 import type { FlightLink } from '../../game/FlightLink';
+import { AbilityBar } from './AbilityBar';
+import { BuffList } from './BuffList';
+import type { InstrumentHandle } from './instrument';
+import { PickupNote } from './PickupNote';
 import { IconButton } from '../components/IconButton';
 import { PauseIcon } from '../icons/icons';
 import { ControlKeys } from './ControlKeys';
 import type { TapeHandle } from './Tape';
 import { Tape } from './Tape';
-import type { WeaponPanelHandle } from './WeaponPanel';
 import { WeaponPanel } from './WeaponPanel';
 import './Hud.css';
 
@@ -32,7 +35,10 @@ export function Hud({ link, inert, onPause }: HudProps) {
   const score = useRef<HTMLSpanElement>(null);
   const wave = useRef<HTMLHeadingElement>(null);
   const kills = useRef<HTMLSpanElement>(null);
-  const weapons = useRef<WeaponPanelHandle>(null);
+  const weapons = useRef<InstrumentHandle>(null);
+  const abilities = useRef<InstrumentHandle>(null);
+  const buffs = useRef<InstrumentHandle>(null);
+  const pickup = useRef<InstrumentHandle>(null);
   const hurt = useRef<HTMLDivElement>(null);
 
   useEffect(
@@ -40,7 +46,7 @@ export function Hud({ link, inert, onPause }: HudProps) {
       link.onTelemetry((now) => {
         speed.current?.show(now.speedKmh);
         altitude.current?.show(now.altitudeFeet);
-        weapons.current?.show(now);
+        for (const part of [weapons, abilities, buffs, pickup]) part.current?.show(now);
         hull.current?.style.setProperty('--level', String(now.hull));
         hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
         hurt.current?.style.setProperty('opacity', now.hurt.toFixed(2));
@@ -55,16 +61,20 @@ export function Hud({ link, inert, onPause }: HudProps) {
   return (
     <div className="hud" inert={inert}>
       <div ref={hurt} className="hud__hurt" aria-hidden="true" />
-      <div ref={hull} className="hud__hull">
-        <span>Hull</span>
-        <div className="hud__bar" />
-        <span ref={hullText}>100%</span>
+      <div className="hud__status">
+        <div ref={hull} className="hud__hull">
+          <span>Hull</span>
+          <div className="hud__bar" />
+          <span ref={hullText}>100%</span>
+        </div>
+        <BuffList ref={buffs} />
       </div>
       <div className="hud__mission">
         <h1 ref={wave}>{BATTLE_NAME}</h1>
         <p>
           <span ref={kills}>0</span> destroyed
         </p>
+        <PickupNote ref={pickup} />
       </div>
       <div className="hud__score">
         <span>Score</span>
@@ -79,7 +89,10 @@ export function Hud({ link, inert, onPause }: HudProps) {
       <Tape ref={speed} name="Speed" unit="km/h" side="left" from={400} to={1400} step={100} />
       <div className="hud__middle">
         <ControlKeys />
-        <WeaponPanel ref={weapons} />
+        <div className="hud__arms">
+          <WeaponPanel ref={weapons} />
+          <AbilityBar ref={abilities} onUse={(ability) => link.requestAbility(ability)} />
+        </div>
       </div>
       <Tape
         ref={altitude}

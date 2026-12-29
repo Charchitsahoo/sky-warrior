@@ -22,6 +22,7 @@ export class FlightControls {
       ...combineSteering(inputs),
       fire: inputs.some(({ fire }) => fire),
       missile: inputs.some(({ missile }) => missile),
+      abilities: inputs.flatMap(({ abilities }) => abilities),
     };
   }
 

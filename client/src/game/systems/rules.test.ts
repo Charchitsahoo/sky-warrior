@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EnemyKind } from '../config/combat';
 import { ENEMIES, GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
+import { WEAPONS } from '../config/powerups';
 import type { Course } from '../entities/EnemyModel';
 import { EnemyModel } from '../entities/EnemyModel';
 import { PlayerHealth } from '../entities/PlayerHealth';
 import { overlaps, pathHits } from './collision';
 import { MachineGun } from './MachineGun';
-import { MissileRack } from './MissileRack';
+import { Magazine } from './Magazine';
 import { clearOf, planWave, WaveDirector } from './WaveDirector';
 
 /** Random numbers that are the same in every run. */
@@ -19,14 +20,17 @@ function seeded(seed: number): () => number {
 }
 
 describe('MachineGun', () => {
+  const { interval } = WEAPONS[1];
   const fire = (gun: MachineGun, trigger: boolean, seconds: number, fps = 60): number => {
     let shots = 0;
-    for (let i = 0; i < Math.round(seconds * fps); i++) gun.update(trigger, 1 / fps, () => shots++);
+    for (let i = 0; i < Math.round(seconds * fps); i++) {
+      gun.update(trigger, 1 / fps, WEAPONS[1], 1, () => shots++);
+    }
     return shots;
   };
 
   it.each([20, 60, 144])('has the same rate of fire at %i frames per second', (fps) => {
-    expect(Math.abs(fire(new MachineGun(), true, 2, fps) - 2 / GUN.interval)).toBeLessThanOrEqual(1);
+    expect(Math.abs(fire(new MachineGun(), true, 2, fps) - 2 / interval)).toBeLessThanOrEqual(1);
   });
 
   it('shoots at once, but not faster by tapping', () => {
@@ -34,7 +38,7 @@ describe('MachineGun', () => {
     expect(fire(gun, true, 1 / 60)).toBe(1);
     let shots = 0;
     for (let i = 0; i < 60; i++) shots += fire(gun, i % 2 === 0, 1 / 60);
-    expect(shots).toBeLessThanOrEqual(Math.ceil(1 / GUN.interval));
+    expect(shots).toBeLessThanOrEqual(Math.ceil(1 / interval));
   });
 
   it('does not save up shots while it is not firing', () => {
@@ -55,20 +59,30 @@ describe('MachineGun', () => {
   });
 });
 
-describe('MissileRack', () => {
+describe('Magazine', () => {
   it('needs time between launches and runs out', () => {
-    const rack = new MissileRack();
-    expect(rack.launch()).toBe('launched');
-    expect(rack.launch()).toBe('reloading');
+    const rack = new Magazine(MISSILE);
+    expect(rack.take()).toBe('taken');
+    expect(rack.take()).toBe('waiting');
     expect(rack.left).toBe(MISSILE.stock - 1);
     for (let i = 1; i < MISSILE.stock; i++) {
       rack.update(MISSILE.interval);
       expect(rack.readiness).toBe(1);
-      expect(rack.launch()).toBe('launched');
+      expect(rack.take()).toBe('taken');
     }
     rack.update(60);
-    expect(rack.launch()).toBe('empty');
+    expect(rack.take()).toBe('empty');
     expect(rack.left).toBe(0);
+    expect(rack.readiness).toBe(0);
+  });
+
+  it('can be filled up, but not beyond its limit', () => {
+    const magazine = new Magazine({ stock: 1, most: 2, interval: 5 });
+    magazine.take();
+    magazine.add();
+    expect([magazine.left, magazine.waiting]).toEqual([1, 5]);
+    magazine.add(9);
+    expect(magazine.left).toBe(2);
   });
 });
 
@@ -95,7 +109,8 @@ describe('EnemyModel', () => {
   const LIMITS = { top: 80, bottom: 640 };
   const enemy = (values: Partial<Course> = {}): EnemyModel =>
     new EnemyModel({
-      kind: 'scout', pattern: 'straight', x: 1300, y: 300, goal: 300, pace: 1, phase: 0, ...values,
+      kind: 'scout', pattern: 'straight', x: 1300, y: 300, goal: 300, pace: 1, phase: 0, toughness: 1,
+      ...values,
     });
   const fly = (
     model: EnemyModel,

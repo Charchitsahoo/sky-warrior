@@ -1,20 +1,19 @@
 /** Balance values for combat. Distances are world units, times are seconds. */
 
+/** Shared by all weapon levels. What makes them different is in `powerups.ts`. */
 export const GUN = {
   /** Bullets that can exist at the same time. More are never created. */
-  pool: 32,
-  interval: 0.085,
+  pool: 72,
   speed: 1550,
-  damage: 1,
   /** Heat runs from 0 to 1. The gun stops at 1 and works again at `resumeHeat`. */
-  heatPerShot: 0.014,
   cooling: 0.6,
   resumeHeat: 0.3,
 } as const;
 
 export const MISSILE = {
   stock: 8,
-  pool: 4,
+  /** Enough for a missile strike and the ordinary missiles at the same time. */
+  pool: 10,
   interval: 0.9,
   /** First it falls clear of the wing, then the engine starts. */
   dropTime: 0.16,
@@ -91,7 +90,11 @@ export const WAVES = {
   budgetPerWave: 1.7,
   /** Enemies get faster with every wave, up to a limit. */
   speedPerWave: 0.045,
-  topSpeedFactor: 1.5,
+  topSpeedFactor: 1.65,
+  /** Later enemies are tougher, to keep up with better weapons: from this wave on. */
+  toughFrom: 4,
+  toughnessPerWave: 0.07,
+  topToughness: 4,
   /** The next wave does not wait longer than this for stragglers. */
   patience: 9,
   maxEnemies: 16,

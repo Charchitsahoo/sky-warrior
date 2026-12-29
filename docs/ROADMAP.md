@@ -9,9 +9,9 @@ database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-datab
 | 1 | Project setup | Done |
 | 2 | Landing page and main menu | Done |
 | 3 | Core aircraft gameplay | Done |
-| 4 | Weapons and combat | Done, waiting for approval |
-| 5 | Environments and visual effects | Not started |
-| 6 | Enemies, bosses and difficulty | Not started |
+| 4 | Weapons and combat | Done |
+| 5 | Power-ups, weapon upgrades and special abilities | Done, waiting for approval |
+| 6 | Enemies, bosses and difficulty, and the environments that were planned for Phase 5 | Not started |
 | 7 | Missions and progression | Not started |
 | 8 | Hangar and customization | Not started |
 | 9 | Audio and polish | Not started |

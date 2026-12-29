@@ -144,7 +144,13 @@ describe('Quick battle', () => {
   };
   const NOW: Telemetry = {
     speedKmh: 900, altitudeFeet: 26_000, hull: 1, hurt: 0, score: 0, kills: 0, wave: 0,
-    gun: 'ready', heat: 0, missiles: 8, missileReady: 1, missileRefused: false,
+    level: 1, gun: 'ready', heat: 0, missiles: 8, missileReady: 1, pickup: null, refusal: null,
+    buffs: { shield: { left: 0, share: 0 }, rapid: { left: 0, share: 0 }, double: { left: 0, share: 0 } },
+    abilities: {
+      strike: { left: 2, readiness: 1, waiting: 0 },
+      emp: { left: 2, readiness: 1, waiting: 0 },
+      shield: { left: 2, readiness: 1, waiting: 0 },
+    },
   };
   const dialog = (): Element | null => host.querySelector('[role="dialog"]');
 
@@ -180,11 +186,73 @@ describe('Quick battle', () => {
     expect([states(), used()]).toEqual([['Ready', '8 Ready'], 0]);
     link().report({ ...NOW, gun: 'firing', heat: 0.5, missiles: 5, missileReady: 0.2 });
     expect([states(), used()]).toEqual([['Firing', '5 Reloading'], 3]);
-    link().report({ ...NOW, gun: 'overheated', missiles: 0, missileReady: 0, missileRefused: true });
+    link().report({ ...NOW, gun: 'overheated', missiles: 0, missileReady: 0,
+      refusal: { what: 'missile', why: 'empty' },
+    });
     expect([states(), used()]).toEqual([['Overheated', '0 None left'], 8]);
     expect(host.querySelector('[role="status"].weapons__warning')?.textContent).toBe('No missiles left');
     link().report(NOW);
     expect(host.querySelector('.weapons__warning')?.textContent).toBe('');
+  });
+
+  it('shows weapon levels, power-ups that are active, and what was collected', async () => {
+    await openAt('#/play');
+    const buffs = (): string[] =>
+      [...host.querySelectorAll<HTMLElement>('.buffs li')]
+        .filter(({ dataset }) => dataset.state !== 'off')
+        .map(({ textContent }) => textContent);
+    link().report(NOW);
+    expect(text()).toContain('Cannon');
+    expect(buffs()).toEqual([]);
+    await act(async () =>
+      link().report({
+        ...NOW, level: 3,
+        buffs: { ...NOW.buffs, rapid: { left: 5.2, share: 0.65 }, double: { left: 1.4, share: 0.2 } },
+        pickup: { kind: 'weapon', useful: true, number: 1 },
+      }),
+    );
+    expect(host.querySelector('.weapons__gun')?.textContent).toContain('Triple spread');
+    expect(host.querySelector('.weapons__level')?.textContent).toBe('Level 3');
+    expect(buffs()).toEqual(['Rapid fire6 s', 'Double damage2 s']);
+    expect(host.querySelector('.pickup')?.textContent).toBe('Weapon level 3: Triple spread');
+    await act(async () => link().report({ ...NOW, pickup: { kind: 'health', useful: false, number: 2 } }));
+    expect(host.querySelector('.pickup')?.textContent).toBe('+150 points');
+    expect(buffs()).toEqual([]);
+    // A new flight starts without the note of the last one.
+    await act(async () => link().report(NOW));
+    expect(host.querySelector('.pickup')?.textContent).toBe('');
+  });
+
+  it('has ability buttons with cooldown and remaining uses that reach the battle', async () => {
+    await openAt('#/play');
+    const button = (name: string): HTMLButtonElement => {
+      const found = host.querySelector<HTMLButtonElement>(`.ability[title="${name}"]`);
+      if (!found) throw new Error(name);
+      return found;
+    };
+    link().report({
+      ...NOW,
+      buffs: { ...NOW.buffs, shield: { left: 3, share: 0.7 } },
+      abilities: {
+        strike: { left: 1, readiness: 0.25, waiting: 10.4 },
+        emp: { left: 0, readiness: 0, waiting: 3 },
+        shield: { left: 1, readiness: 0.2, waiting: 15 },
+      },
+      refusal: { what: 'strike', why: 'recharging' },
+    });
+    expect(button('Missile strike').getAttribute('aria-label')).toBe('Missile strike, 1 left, recharging');
+    expect(button('Missile strike').querySelector('.ability__seconds')?.textContent).toBe('11');
+    expect(button('Missile strike').style.getPropertyValue('--ready')).toBe('0.25');
+    expect(button('EMP blast').dataset.state).toBe('empty');
+    expect(button('Shield').dataset.state).toBe('active');
+    expect(host.querySelector('.weapons__warning')?.textContent).toBe('Missile strike is recharging');
+
+    await click(button('EMP blast'));
+    expect(link().takeRequests()).toEqual(['emp']);
+    expect(link().takeRequests()).toEqual([]);
+    act(() => link().setPaused(true));
+    link().requestAbility('strike');
+    expect(link().takeRequests()).toEqual([]);
   });
 
   it('shows the result, cannot be paused then, and flies again', async () => {

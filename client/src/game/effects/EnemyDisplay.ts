@@ -3,6 +3,7 @@ import { EffectTexture } from '../backdrop/effectTextures';
 import { SheetKey } from '../config/assets';
 import type { EnemyKind } from '../config/combat';
 import type { EnemyModel } from '../entities/EnemyModel';
+import { CombatTexture } from './combatTextures';
 import type { CombatEffects } from './CombatEffects';
 import { CombatDepth } from './CombatEffects';
 import type { Sheet } from './sheets';
@@ -24,6 +25,8 @@ const LOOKS: Readonly<Record<EnemyKind, Look>> = {
 };
 
 const MAX_BANK = 24;
+/** Colour of an aircraft without power. */
+const DARK = 0x7f8bb8;
 const FLASH = 0.05;
 const BAR_TIME = 2.4;
 const BAR_HEIGHT = 5;
@@ -35,6 +38,8 @@ const BAR_HEIGHT = 5;
 export class EnemyDisplay {
   private readonly body: Phaser.GameObjects.Image;
   private readonly flame: Phaser.GameObjects.Image;
+  /** Lightning while its systems are knocked out. */
+  private readonly arcs: Phaser.GameObjects.Image;
   private readonly bar: Phaser.GameObjects.Rectangle;
   private readonly level: Phaser.GameObjects.Rectangle;
   private readonly sheets: Readonly<Record<EnemyKind, Sheet>>;
@@ -47,6 +52,7 @@ export class EnemyDisplay {
   private flash = 0;
   private barTime = 0;
   private smokeTime = 0;
+  private arcTime = 0;
 
   constructor(scene: Phaser.Scene, effects: CombatEffects) {
     this.effects = effects;
@@ -60,6 +66,7 @@ export class EnemyDisplay {
       .setOrigin(0.985, 0.5)
       .setDepth(CombatDepth.Enemies - 0.1);
     this.body = scene.add.image(0, 0, SheetKey.Scout, 0).setDepth(CombatDepth.Enemies);
+    this.arcs = scene.add.image(0, 0, CombatTexture.Arc).setDepth(CombatDepth.Enemies + 0.1);
     this.bar = scene.add.rectangle(0, 0, 10, BAR_HEIGHT + 3, 0x0a1a30, 0.75);
     this.level = scene.add.rectangle(0, 0, 10, BAR_HEIGHT, 0xffffff).setOrigin(0, 0.5);
     this.bar.setDepth(CombatDepth.Bars);
@@ -84,11 +91,13 @@ export class EnemyDisplay {
 
   hide(): void {
     this.model = null;
-    for (const part of [this.body, this.flame, this.bar, this.level]) part.setVisible(false);
+    const { body, flame, arcs, bar, level } = this;
+    for (const part of [body, flame, arcs, bar, level]) part.setVisible(false);
   }
 
-  hurt(): void {
-    this.flash = FLASH;
+  /** `flash` is false for damage that comes in many small steps. */
+  hurt(flash: boolean): void {
+    if (flash) this.flash = FLASH;
     this.barTime = BAR_TIME;
   }
 
@@ -101,6 +110,7 @@ export class EnemyDisplay {
     this.spin = this.model.kind === 'bomber' ? -0.28 : -1.6 - Math.random() * 2;
     this.body.setDepth(CombatDepth.Wreck);
     this.flame.setVisible(false);
+    this.arcs.setVisible(false);
     this.bar.setVisible(false);
     this.level.setVisible(false);
   }
@@ -129,12 +139,30 @@ export class EnemyDisplay {
       .setDisplaySize(width, height)
       .setRotation(this.rotation);
     if (this.flash > 0 && !still) body.setTintFill(0xfff1dc);
-    else body.setTint(this.falling ? 0x8d8078 : tint);
+    else body.setTint(this.falling ? 0x8d8078 : model.disabled ? DARK : tint);
 
     if (this.falling) return;
-    this.drawFlame(model, sheet, frame, height, clock);
+    if (model.disabled) this.flame.setVisible(false);
+    else this.drawFlame(model, sheet, frame, height, clock);
+    this.drawArcs(model, seconds, still);
     this.drawBar(model, seconds, height);
     if (model.health < 0.5) this.trail(model.x + width * 0.2, model.y, seconds, width * 0.09);
+  }
+
+  private drawArcs(model: EnemyModel, seconds: number, still: boolean): void {
+    this.arcs.setVisible(model.disabled);
+    if (!model.disabled) return;
+    const { width } = model.stats;
+    this.arcs.setPosition(model.x, model.y);
+    this.arcTime -= seconds;
+    if (this.arcTime > 0) return;
+    // Jumps to another place several times per second.
+    this.arcTime = still ? 1 : 0.06;
+    this.arcs
+      .setDisplaySize(width * (0.75 + Math.random() * 0.3), width * (0.4 + Math.random() * 0.15))
+      .setRotation((Math.random() - 0.5) * 0.7)
+      .setFlip(Math.random() < 0.5, Math.random() < 0.5)
+      .setAlpha(still ? 0.8 : 0.55 + Math.random() * 0.45);
   }
 
   private drawFlame(
@@ -154,6 +182,7 @@ export class EnemyDisplay {
     const power = Math.min(1.5, -model.vx / model.stats.speed);
     const flicker = 0.92 + 0.08 * Math.sin(clock * 47 + model.stats.width + model.y * 0.02);
     this.flame
+      .setVisible(true)
       .setPosition(model.x + x * cos - y * sin, model.y + x * sin + y * cos)
       .setRotation(this.rotation + Math.PI)
       .setDisplaySize(width * share * power * flicker, width * 0.085);

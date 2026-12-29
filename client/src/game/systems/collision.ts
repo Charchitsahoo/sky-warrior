@@ -38,3 +38,10 @@ export function pathHits(x1: number, y1: number, x2: number, y2: number, box: Bo
   }
   return enter <= leave ? enter : null;
 }
+
+/** Distance from a point to the nearest edge of a box, or 0 inside it. */
+export function distanceTo(box: Readonly<Box>, { x, y }: Readonly<Pick<Box, 'x' | 'y'>>): number {
+  const dx = Math.max(0, Math.abs(x - box.x) - box.width / 2);
+  const dy = Math.max(0, Math.abs(y - box.y) - box.height / 2);
+  return Math.hypot(dx, dy);
+}

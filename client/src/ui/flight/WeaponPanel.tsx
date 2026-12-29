@@ -1,28 +1,47 @@
 import type { Ref } from 'react';
 import { useImperativeHandle, useRef } from 'react';
 import { MISSILE } from '../../game/config/combat';
-import type { Telemetry } from '../../game/FlightLink';
+import type { WeaponLevel } from '../../game/config/powerups';
+import { ABILITIES, TOP_LEVEL, WEAPONS } from '../../game/config/powerups';
+import type { Refusal } from '../../game/systems/Combat';
+import type { InstrumentHandle } from './instrument';
 import './WeaponPanel.css';
 
 const GUN_TEXT = { ready: 'Ready', firing: 'Firing', overheated: 'Overheated' } as const;
 
-export interface WeaponPanelHandle {
-  show(now: Telemetry): void;
+const levels = Array.from({ length: TOP_LEVEL }, (_, i) => (i + 1) as WeaponLevel);
+
+function textFor(refusal: Refusal | null): string {
+  if (!refusal) return '';
+  if (refusal.what === 'missile') return 'No missiles left';
+  const { name } = ABILITIES[refusal.what];
+  switch (refusal.why) {
+    case 'empty':
+      return `${name}: none left`;
+    case 'recharging':
+      return `${name} is recharging`;
+    case 'no-target':
+      return `${name}: no target in sight`;
+    case 'active':
+      return 'The shield is already up';
+  }
 }
 
 /**
  * Gun and missiles. Like the other instruments it is written to directly, and only
  * where something has changed.
  */
-export function WeaponPanel({ ref }: { ref: Ref<WeaponPanelHandle> }) {
+export function WeaponPanel({ ref }: { ref: Ref<InstrumentHandle> }) {
   const panel = useRef<HTMLDivElement>(null);
+  const name = useRef<HTMLSpanElement>(null);
+  const level = useRef<HTMLSpanElement>(null);
   const gunText = useRef<HTMLSpanElement>(null);
   const heat = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const missileText = useRef<HTMLSpanElement>(null);
   const rack = useRef<HTMLDivElement>(null);
   const warning = useRef<HTMLParagraphElement>(null);
-  const last = useRef({ gun: '', heat: '', missiles: '', refused: '' });
+  const last = useRef({ level: 0, gun: '', heat: '', missiles: '', refusal: '' });
 
   useImperativeHandle(ref, () => ({
     show(now) {
@@ -35,10 +54,16 @@ export function WeaponPanel({ ref }: { ref: Ref<WeaponPanelHandle> }) {
         element.dataset.gun = now.gun;
         if (gunText.current) gunText.current.textContent = GUN_TEXT[now.gun];
       }
-      const level = now.heat.toFixed(2);
-      if (before.heat !== level) {
-        before.heat = level;
-        heat.current?.style.setProperty('--level', level);
+      if (before.level !== now.level) {
+        before.level = now.level;
+        element.dataset.level = String(now.level);
+        if (name.current) name.current.textContent = WEAPONS[now.level].name;
+        if (level.current) level.current.textContent = String(now.level);
+      }
+      const temperature = now.heat.toFixed(2);
+      if (before.heat !== temperature) {
+        before.heat = temperature;
+        heat.current?.style.setProperty('--level', temperature);
       }
 
       const state = now.missiles === 0 ? 'empty' : now.missileReady < 1 ? 'loading' : 'ready';
@@ -56,28 +81,35 @@ export function WeaponPanel({ ref }: { ref: Ref<WeaponPanelHandle> }) {
         });
       }
 
-      const refused = String(now.missileRefused);
-      if (before.refused !== refused) {
-        before.refused = refused;
-        element.dataset.refused = refused;
-        if (warning.current) {
-          warning.current.textContent = now.missileRefused ? 'No missiles left' : '';
-        }
+      const refusal = textFor(now.refusal);
+      if (before.refusal !== refusal) {
+        before.refusal = refusal;
+        element.dataset.refused = String(refusal !== '');
+        if (warning.current) warning.current.textContent = refusal;
       }
     },
   }));
 
   return (
-    <div ref={panel} className="weapons" data-gun="ready" data-missiles="ready">
+    <div ref={panel} className="weapons" data-level="1" data-gun="ready" data-missiles="ready">
       <p ref={warning} className="weapons__warning" role="status" />
       <div className="weapons__item weapons__gun">
         <p>
           <i className="weapons__light" aria-hidden="true" />
-          Gun <kbd>Space</kbd>
+          <span ref={name}>{WEAPONS[1].name}</span> <kbd>Space</kbd>
         </p>
         <div ref={heat} className="weapons__heat" aria-hidden="true" />
         <span ref={gunText} className="weapons__state">
           Ready
+        </span>
+        <span className="weapons__level">
+          Level{' '}
+          <span ref={level} className="weapons__count">
+            1
+          </span>
+          {levels.map((step) => (
+            <i key={step} aria-hidden="true" />
+          ))}
         </span>
       </div>
       <div className="weapons__item weapons__missiles">

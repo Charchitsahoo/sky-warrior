@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FlightLink } from '../FlightLink';
+import { ButtonSource } from './ButtonSource';
 import { FlightControls } from './FlightControls';
 import { KeyboardSource } from './KeyboardSource';
 
 let active = true;
 let controls: FlightControls;
-const IDLE = { x: 0, y: 0, fire: false, missile: false };
+const IDLE = { x: 0, y: 0, fire: false, missile: false, abilities: [] };
 
 function send(type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent(type, { code, cancelable: true, bubbles: true, ...init });
@@ -98,7 +100,36 @@ describe('KeyboardSource', () => {
     send('keydown', 'KeyW');
     send('keydown', 'Space');
     send('keydown', 'ShiftLeft', { shiftKey: true });
-    expect(controls.read()).toEqual({ x: 0, y: -1, fire: true, missile: true });
+    expect(controls.read()).toEqual({ x: 0, y: -1, fire: true, missile: true, abilities: [] });
+  });
+
+  it.each([
+    ['KeyQ', 'strike'], ['Digit1', 'strike'], ['KeyR', 'emp'], ['Digit2', 'emp'],
+    ['KeyF', 'shield'], ['Digit3', 'shield'],
+  ])('uses an ability once per press of %s', (code, ability) => {
+    send('keydown', 'KeyW');
+    send('keydown', code);
+    expect(controls.read()).toEqual({ ...IDLE, y: -1, abilities: [ability] });
+    send('keydown', code, { repeat: true });
+    expect(controls.read().abilities).toEqual([]);
+    send('keyup', code);
+    send('keydown', code);
+    expect(controls.read().abilities).toEqual([ability]);
+  });
+
+  it('takes the ability buttons of the interface together with the keys', () => {
+    const link = new FlightLink();
+    const both = new FlightControls([new KeyboardSource(() => true), new ButtonSource(link)]);
+    link.requestAbility('emp');
+    send('keydown', 'KeyQ');
+    send('keydown', 'KeyD');
+    expect(both.read()).toEqual({ ...IDLE, x: 1, abilities: ['strike', 'emp'] });
+    expect(both.read().abilities).toEqual([]);
+    // Nothing that was pressed before a restart is used afterwards.
+    link.requestAbility('emp');
+    link.restart();
+    expect(both.read().abilities).toEqual([]);
+    both.destroy();
   });
 
   it('does not fire when Space presses a button', () => {

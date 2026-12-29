@@ -1,11 +1,19 @@
 import type * as Phaser from 'phaser';
 import { GUN, MISSILE, PLAYER, WAVES } from '../config/combat';
 import type { EnemyModel } from '../entities/EnemyModel';
-import type { Attacker, Cause, Combat, CombatEvents, Projectile } from '../systems/Combat';
+import type { AbilityKind, Barrel } from '../config/powerups';
+import { POWER_UP_COLORS, POWER_UPS } from '../config/powerups';
+import type { PowerUp } from '../entities/PowerUp';
+import type { Attacker, Cause, Combat, CombatEvents } from '../systems/Combat';
+import type { Bullet } from '../systems/projectiles';
 import { CombatDepth, CombatEffects } from './CombatEffects';
 import { CombatTexture } from './combatTextures';
+import { EmpDisplay } from './EmpDisplay';
 import { EnemyDisplay } from './EnemyDisplay';
+import { LaserDisplay } from './LaserDisplay';
 import { MissileDisplay } from './MissileDisplay';
+import { PowerUpDisplay } from './PowerUpDisplay';
+import { ShieldDisplay } from './ShieldDisplay';
 
 const TRACER = { length: 122, height: 16 } as const;
 const MUZZLE_TIME = 0.045;
@@ -19,6 +27,12 @@ export class CombatDisplay implements CombatEvents {
   private readonly muzzles: { image: Phaser.GameObjects.Image; time: number }[];
   private readonly missiles: MissileDisplay[];
   private readonly enemies: EnemyDisplay[];
+  private readonly powerUps: PowerUpDisplay[];
+  private readonly shield: ShieldDisplay;
+  private readonly laser: LaserDisplay;
+  private readonly emp: EmpDisplay;
+  /** Power-ups that were collected since the last frame. */
+  private readonly collected = new Set<Readonly<PowerUp>>();
   private readonly shown = new Map<EnemyModel, EnemyDisplay>();
   private readonly player: Attacker;
   private readonly shake: (strength: number) => void;
@@ -37,7 +51,7 @@ export class CombatDisplay implements CombatEvents {
     this.tracers = Array.from({ length: GUN.pool }, () =>
       scene.add.image(0, 0, CombatTexture.Tracer).setOrigin(0.97, 0.5).setVisible(false),
     );
-    this.muzzles = [CombatDepth.NearGun, CombatDepth.FarGun].map((depth) => ({
+    this.muzzles = [CombatDepth.NearGun, CombatDepth.FarGun, CombatDepth.NearGun].map((depth) => ({
       image: scene.add
         .image(0, 0, CombatTexture.Muzzle)
         .setOrigin(0.12, 0.5)
@@ -47,6 +61,10 @@ export class CombatDisplay implements CombatEvents {
     }));
     this.missiles = Array.from({ length: MISSILE.pool }, () => new MissileDisplay(scene, this.effects));
     this.enemies = Array.from({ length: ENEMY_DISPLAYS }, () => new EnemyDisplay(scene, this.effects));
+    this.powerUps = Array.from({ length: POWER_UPS.pool }, () => new PowerUpDisplay(scene, this.effects));
+    this.shield = new ShieldDisplay(scene);
+    this.laser = new LaserDisplay(scene);
+    this.emp = new EmpDisplay(scene);
   }
 
   /** Particles that are visible now. */
@@ -57,13 +75,29 @@ export class CombatDisplay implements CombatEvents {
   update(
     combat: Combat,
     seconds: number,
-    { clock, tint, rich, still }: { clock: number; tint: number; rich: boolean; still: boolean },
+    { clock, tint, rich, still, width }: {
+      clock: number;
+      tint: number;
+      rich: boolean;
+      still: boolean;
+      /** Of the visible world. */
+      width: number;
+    },
   ): void {
     this.effects.rich = rich;
     this.effects.update(seconds);
     combat.bullets.forEach((bullet, i) => this.drawTracer(bullet, i));
     combat.missiles.forEach((missile, i) => this.missiles[i]?.update(missile, clock, tint));
     for (const enemy of this.enemies) enemy.update(seconds, clock, tint, still);
+    combat.powerUps.forEach((powerUp, i) => {
+      const display = this.powerUps[i];
+      if (this.collected.has(powerUp)) display?.collect();
+      display?.update(powerUp, this.player, seconds, still);
+    });
+    this.collected.clear();
+    this.shield.update(combat, this.player, seconds, clock, still);
+    this.laser.update(combat, this.player.guns[2], width, seconds, { clock, still });
+    this.emp.update(combat, seconds);
     this.muzzles.forEach((muzzle, i) => {
       const gun = this.player.guns[i];
       muzzle.time -= seconds;
@@ -73,12 +107,12 @@ export class CombatDisplay implements CombatEvents {
     this.smokeFromPlayer(combat, seconds);
   }
 
-  gunFired(gun: number): void {
+  gunFired(gun: Barrel, strong: boolean): void {
     const muzzle = this.muzzles[gun];
     const at = this.player.guns[gun];
     if (!muzzle || !at) return;
     muzzle.time = MUZZLE_TIME;
-    const size = 0.8 + Math.random() * 0.45;
+    const size = (strong ? 1.15 : 0.8) + Math.random() * 0.45;
     muzzle.image
       .setPosition(at.x, at.y)
       .setDisplaySize(64 * size, 40 * size)
@@ -88,18 +122,43 @@ export class CombatDisplay implements CombatEvents {
     this.effects.gunSmoke(at.x, at.y);
   }
 
-  missileIgnited(missile: Readonly<Projectile>): void {
-    // Displays are drawn by position in the pool, so any of them can show the start.
-    this.missiles[0]?.ignite(missile);
+  missileIgnited(): void {
+    this.shake(0.14);
+  }
+
+  laserHit(x: number, y: number): void {
+    this.effects.melt(x, y);
+  }
+
+  shieldHit(x: number, y: number): void {
+    this.shield.hit();
+    this.effects.impact((x + this.player.x) / 2, (y + this.player.y) / 2);
+    this.shake(0.3);
+  }
+
+  powerUpCollected(powerUp: Readonly<PowerUp>): void {
+    this.collected.add(powerUp);
+    this.effects.collect(powerUp.x, powerUp.y, POWER_UP_COLORS[powerUp.kind]);
+  }
+
+  abilityUsed(ability: AbilityKind): void {
+    const { x, y } = this.player;
+    if (ability === 'emp') {
+      this.effects.discharge(x, y);
+      this.shake(0.55);
+    } else if (ability === 'shield') {
+      this.effects.ring(x, y, 380, 0.4, POWER_UP_COLORS.shield);
+    }
   }
 
   bulletHit(x: number, y: number): void {
     this.effects.impact(x, y);
   }
 
-  missileExploded(x: number, y: number): void {
-    this.effects.blast(x, y);
-    this.shake(0.6);
+  missileExploded(x: number, y: number, strike: boolean): void {
+    if (strike) this.effects.smallBlast(x, y);
+    else this.effects.blast(x, y);
+    this.shake(strike ? 0.35 : 0.6);
   }
 
   enemyEntered(enemy: EnemyModel): void {
@@ -109,15 +168,15 @@ export class CombatDisplay implements CombatEvents {
     this.shown.set(enemy, display);
   }
 
-  enemyHurt(enemy: EnemyModel): void {
-    this.shown.get(enemy)?.hurt();
+  enemyHurt(enemy: EnemyModel, cause: Cause): void {
+    this.shown.get(enemy)?.hurt(cause !== 'laser');
   }
 
   enemyDestroyed(enemy: EnemyModel, cause: Cause): void {
     const display = this.shown.get(enemy);
     this.shown.delete(enemy);
     const heavy = enemy.kind === 'bomber';
-    if (cause === 'bullet' || heavy) {
+    if (cause === 'bullet' || cause === 'laser' || cause === 'emp' || heavy) {
       // Shot down: it catches fire here and breaks up a little later.
       this.effects.fireball(enemy.x, enemy.y, enemy.stats.width * 0.55, 0.5, enemy.vx * 0.6);
       display?.shootDown();
@@ -148,17 +207,22 @@ export class CombatDisplay implements CombatEvents {
     this.shake(1);
   }
 
-  private drawTracer(bullet: Readonly<Projectile>, index: number): void {
+  private drawTracer(bullet: Readonly<Bullet>, index: number): void {
     const tracer = this.tracers[index];
     if (!tracer) return;
     tracer.setVisible(bullet.active);
     if (!bullet.active) return;
     // The trail never reaches back behind the gun.
-    const length = Math.min(TRACER.length, bullet.x - bullet.startX + 14);
-    const far = bullet.y < this.player.y && length < TRACER.length;
+    const flown = Math.hypot(bullet.x - bullet.startX, bullet.y - bullet.startY);
+    const length = Math.min(TRACER.length, flown + 14);
+    const far = bullet.startY < this.player.y && length < TRACER.length;
+    // Heavier bullets are thicker.
+    const height = TRACER.height * Math.min(1.7, 0.75 + 0.25 * bullet.damage);
     tracer
       .setPosition(bullet.x, bullet.y)
-      .setDisplaySize(length, TRACER.height)
+      .setTexture(bullet.strong ? CombatTexture.StrongTracer : CombatTexture.Tracer)
+      .setDisplaySize(length, height)
+      .setRotation(Math.atan2(bullet.vy, bullet.vx))
       .setDepth(far ? CombatDepth.FarGun : CombatDepth.NearGun);
   }
 

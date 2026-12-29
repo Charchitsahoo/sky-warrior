@@ -12,8 +12,8 @@ const PARTS = [
   },
   {
     id: 'special',
-    title: 'One special ability',
-    text: 'Every aircraft has its own. The Kestrel dashes straight through enemy fire.',
+    title: 'Three special abilities',
+    text: 'Launch a missile strike, knock out everyone nearby with an EMP blast, or raise a shield.',
     line: 'M694 322L742 250V196',
   },
   {
@@ -25,12 +25,12 @@ const PARTS = [
   {
     id: 'gun',
     title: 'A gun that overheats',
-    text: 'Hold the trigger too long and it stops. Short bursts win fights.',
+    text: 'Upgrades turn it from a cannon into a laser. Hold the trigger too long and it stops.',
     line: 'M683 397L742 500V604',
   },
 ] as const;
 
-/** Explains the planned features by pointing at the aircraft that has them. */
+/** Explains the main features by pointing at the aircraft that has them. */
 export function AircraftDiagram() {
   return (
     <div className="diagram">

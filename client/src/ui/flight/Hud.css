@@ -40,9 +40,15 @@
   gap: 0.75rem;
 }
 
-.hud__hull {
+.hud__status {
+  position: relative;
+  display: grid;
+  /* The list below the hull takes no space, so nothing moves when it grows. */
+  height: 3.25rem;
   grid-area: hull;
+  align-content: start;
   justify-self: start;
+  gap: 0.5rem;
 }
 
 /* Ten segments, filled from the left. */
@@ -126,6 +132,23 @@
   gap: 0.75rem;
 }
 
+.hud__arms {
+  /* The warning of the weapon panel appears above the whole group. */
+  position: relative;
+  display: flex;
+  align-items: end;
+  gap: 1.25rem;
+}
+
+/* Narrow windows: the abilities move above the weapons, clear of speed and altitude. */
+@media (max-width: 66rem) and (min-height: 30.01rem) {
+  .hud__arms {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 0.75rem;
+  }
+}
+
 /* Phones held upright: the title gets a row of its own. */
 @media (max-width: 40rem) {
   .hud {
@@ -142,6 +165,10 @@
     grid-area: middle;
     justify-self: stretch;
     justify-items: stretch;
+  }
+
+  .hud__arms {
+    align-items: stretch;
   }
 
   .hud__hull,
@@ -165,8 +192,13 @@
   }
 
   .hud__hull,
-  .hud__score {
+  .hud__score,
+  .hud__status {
     height: 2.75rem;
+  }
+
+  .hud__arms {
+    gap: 0.75rem;
   }
 }
 

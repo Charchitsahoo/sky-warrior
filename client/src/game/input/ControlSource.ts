@@ -1,3 +1,5 @@
+import type { AbilityKind } from '../config/powerups';
+
 /** The wanted direction. Each axis runs from -1 to 1: right and down are positive. */
 export interface Steering {
   x: number;
@@ -10,7 +12,11 @@ export interface Commands extends Steering {
   fire: boolean;
   /** True only in the frame in which a missile is requested. */
   missile: boolean;
+  /** Special abilities that are requested in this frame. */
+  abilities: readonly AbilityKind[];
 }
+
+export const NO_COMMANDS: Commands = { x: 0, y: 0, fire: false, missile: false, abilities: [] };
 
 /**
  * One way to control the aircraft. The keyboard is the first. Mouse, touch and

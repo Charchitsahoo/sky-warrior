@@ -1,3 +1,4 @@
+import type { AbilityKind } from '../config/powerups';
 import type { Commands, ControlSource, Steering } from './ControlSource';
 
 /** Uses key positions, not letters, so WASD also works on a French keyboard. */
@@ -15,7 +16,21 @@ const DIRECTIONS: Partial<Record<string, Readonly<Steering>>> = {
 const FIRE_KEY = 'Space';
 /** `E` as well, because Windows offers its Sticky Keys after five presses of Shift. */
 const MISSILE_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyE'];
-const GAME_KEYS = new Set([...Object.keys(DIRECTIONS), FIRE_KEY, ...MISSILE_KEYS]);
+/** Letters for the hand on WASD, numbers for everyone who prefers the arrow keys. */
+const ABILITY_KEYS: Readonly<Record<string, AbilityKind>> = {
+  KeyQ: 'strike',
+  Digit1: 'strike',
+  KeyR: 'emp',
+  Digit2: 'emp',
+  KeyF: 'shield',
+  Digit3: 'shield',
+};
+const GAME_KEYS = new Set([
+  ...Object.keys(DIRECTIONS),
+  ...Object.keys(ABILITY_KEYS),
+  FIRE_KEY,
+  ...MISSILE_KEYS,
+]);
 
 /** Keys that would scroll the page. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
@@ -45,9 +60,10 @@ export class KeyboardSource implements ControlSource {
       x += DIRECTIONS[code]?.x ?? 0;
       y += DIRECTIONS[code]?.y ?? 0;
     }
+    const abilities = [...this.tapped].flatMap((code) => ABILITY_KEYS[code] ?? []);
     this.tapped.clear();
     // W and Arrow Up together are still one direction. W and S cancel each other.
-    return { x: Math.sign(x), y: Math.sign(y), fire: pressed.has(FIRE_KEY), missile };
+    return { x: Math.sign(x), y: Math.sign(y), fire: pressed.has(FIRE_KEY), missile, abilities };
   }
 
   destroy(): void {

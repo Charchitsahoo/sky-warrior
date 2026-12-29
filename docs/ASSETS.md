@@ -19,7 +19,8 @@
 | Sky colours, sun, rays, stars | Drawn in code while the game runs | 2, 5 |
 | Missile, debris | Original 3D models, rendered like the aircraft | 4 |
 | Fireball | 25 pictures of a 3D explosion, computed by a shader in `tools/art-studio` | 4 |
-| Bullets, sparks, smoke, fire, glow | Small textures generated in code | 4, 5 |
+| Power-ups | Original 3D models, each turned to 7 angles | 5 |
+| Bullets, laser, shield, shock wave, lightning, sparks, smoke, fire, glow | Textures generated in code | 4, 5 |
 | Icons | Original inline SVG | 2 |
 
 Phase 0 planned layered SVG aircraft. Rendering a 3D model instead gives real light,
@@ -51,12 +52,13 @@ await studio.exportAircraft('flight', {
   quality: 0.86,
 });
 
-// Enemies, missile, debris and fireball, saved to client/public/assets/combat.
+// Enemies, missile, debris, power-ups and fireball, saved to client/public/assets/combat.
 await studio.exportCombat();
 ```
 
 The enemy models are in `tools/art-studio/src/enemies.js` and the fireball is in
-`explosion.js`. Every combat picture holds several frames; `sheets.json` describes them.
+`explosion.js`. The power-ups are in `powerups.js`; each kind has its own outline, so nobody
+has to tell them apart by colour. Every combat picture holds several frames; `sheets.json` describes them.
 
 ## Sources to look at for audio (Phase 9)
 
@@ -71,6 +73,7 @@ The enemy models are in `tools/art-studio/src/enemies.js` and the fireball is in
 | One aircraft picture | 55 KB |
 | One background layer | 270 KB |
 | One enemy with all bank angles | 100 KB |
+| All power-ups | 120 KB |
 | The fireball | 230 KB |
 | One sound effect | 60 KB |
 | One music track | 1.5 MB, loaded only when needed |

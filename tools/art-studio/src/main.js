@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildAircraft } from './aircraft.js';
 import { MODELS } from './enemies.js';
 import { renderExplosion } from './explosion.js';
+import { POWER_UP_MODELS, POWER_UPS } from './powerups.js';
 import { renderSky, SKY_ART } from './sky.js';
 
 const rad = THREE.MathUtils.degToRad;
@@ -69,7 +70,7 @@ scene.add(attitude);
 /** Puts another aircraft on the stage. Each one is built when it is first needed. */
 const built = { kestrel };
 function use(name = 'kestrel') {
-  built[name] ??= MODELS[name]();
+  built[name] ??= (MODELS[name] ?? POWER_UP_MODELS[name])();
   if (jet === built[name]) return;
   attitude.remove(jet);
   jet = built[name];
@@ -88,6 +89,7 @@ export const VIEWS = {
   bomber: { model: 'bomber', heading: 163, elevation: 11, pitch: 0, roll: -6, distance: 60, fov: 24, width: 1400, height: 760 },
   missile: { model: 'missile', heading: 10, elevation: 10, pitch: 0, roll: 0, distance: 10, fov: 24, width: 1200, height: 420 },
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`debris-${i}`, { model: `debris-${i}`, heading: 0, elevation: 15, pitch: 0, roll: 0, distance: 9, fov: 24, width: 700, height: 700 }])),
+  ...Object.fromEntries(Object.keys(POWER_UP_MODELS).map((model) => [model, { model, heading: 0, elevation: 6, pitch: 0, roll: 0, distance: 8, fov: 24, width: 600, height: 600 }])),
 };
 
 const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
@@ -184,7 +186,7 @@ async function saveSheet(name, frames, columns, quality) {
 
 /** Renders several viewpoints or bank angles into one sheet for the game. */
 async function sheet(name, shots, { width, columns = shots.length, quality = 0.86, margin = 8, square = false }) {
-  const list = shots.map(({ view, roll = 0 }) => renderView(view, roll, 1));
+  const list = shots.map(({ view, roll = 0, ...overrides }) => renderView(view, roll, 1, overrides));
   const frames = list.map((shot, i) => {
     // Pieces of debris are cropped one by one, everything else to a common box.
     const [x0, y0, w, h] = boundsOf(square ? [shot] : list, margin);
@@ -208,7 +210,13 @@ async function sheet(name, shots, { width, columns = shots.length, quality = 0.8
   return { ...data, rolls: frames.map((f) => f.roll), anchors: frames.map((f) => f.anchors) };
 }
 
-/** Renders everything in `assets/combat`: enemies, missile, debris and fireball. */
+/** One row per power-up. The columns turn from left to right. */
+function powerUpShots() {
+  const headings = [-39, -26, -13, 0, 13, 26, 39];
+  return POWER_UPS.flatMap((kind) => headings.map((heading) => ({ view: `power-${kind}`, heading })));
+}
+
+/** Renders everything in `assets/combat`: enemies, missile, debris, power-ups and fireball. */
 export async function exportCombat() {
   const rolls = [-24, -18, -12, -6, 0, 6, 12, 18, 24];
   const banked = (view) => rolls.map((roll) => ({ view, roll }));
@@ -218,6 +226,7 @@ export async function exportCombat() {
     bomber: await sheet('bomber', banked('bomber'), { width: 480, columns: 3 }),
     missile: await sheet('missile', [0, 22.5, 45, 67.5].map((roll) => ({ view: 'missile', roll })), { width: 150, columns: 1 }),
     debris: await sheet('debris', [0, 1, 2, 3].map((i) => ({ view: `debris-${i}` })), { width: 96, square: true }),
+    powerups: await sheet('powerups', powerUpShots(), { width: 112, columns: 7 }),
     explosion: await saveSheet('explosion', await renderExplosion(), 5, 0.8),
   };
   await fetch('/save?folder=combat&name=sheets.json', { method: 'POST', body: JSON.stringify(sheets) });
