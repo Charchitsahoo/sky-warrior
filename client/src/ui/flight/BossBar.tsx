@@ -1,8 +1,15 @@
 import type { Ref } from 'react';
 import { useImperativeHandle, useRef, useState } from 'react';
+import type { BossStatus } from '../../game/FlightLink';
 import type { InstrumentHandle } from './instrument';
 import { InstrumentWriter } from './instrument';
 import './boss.css';
+
+function stateOf({ entering, staggered, health }: BossStatus): string {
+  if (entering) return 'entering';
+  if (staggered) return 'broken';
+  return health < 0.34 ? 'critical' : 'fighting';
+}
 
 /** The large health bar at the top. The marks show where the boss changes its tactics. */
 export function BossBar({ ref }: { ref: Ref<InstrumentHandle> }) {
@@ -19,7 +26,7 @@ export function BossBar({ ref }: { ref: Ref<InstrumentHandle> }) {
       if (!boss) return;
       setMarks(boss.marks);
       const { current: write } = writer;
-      write.data(element, 'state', boss.entering ? 'entering' : boss.health < 0.34 ? 'critical' : 'fighting');
+      write.data(element, 'state', stateOf(boss));
       write.style(element, '--level', boss.health.toFixed(3));
       // Rounded up, so it never says 0 while the boss is still flying.
       write.attribute(element, 'aria-valuenow', String(Math.ceil(boss.health * 100)));

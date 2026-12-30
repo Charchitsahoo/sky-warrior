@@ -282,12 +282,34 @@
 
 /* Settings */
 
+@media (min-width: 75rem) {
+  .panel--wide {
+    width: min(66rem, 100%);
+  }
+
+  .settings-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 1rem;
+  }
+}
+
 .settings {
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   padding: 0.25rem 1.5rem;
   border: 1px solid var(--color-line);
   border-radius: 6px;
   background: rgb(var(--color-ink-rgb) / 68%);
+}
+
+.settings h3 {
+  margin: 0.625rem 0 0.125rem;
+  color: var(--color-dawn-bright);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .settings__row {
@@ -295,8 +317,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  min-height: 4rem;
-  padding: 0.625rem 0;
+  min-height: 3.25rem;
+  padding: 0.4375rem 0;
   gap: 0.5rem 1.5rem;
 }
 
@@ -344,7 +366,12 @@
   text-decoration: none;
   transition:
     background 180ms ease,
-    border-color 180ms ease;
+    border-color 180ms ease,
+    scale 160ms var(--ease-out);
+}
+
+:is(.switch, .settings__link):active {
+  scale: 0.95;
 }
 
 .switch:hover,
@@ -401,38 +428,6 @@
 .choice input:focus-visible + span {
   outline: 3px solid var(--color-paper);
   outline-offset: 2px;
-}
-
-.settings input[type='range'] {
-  width: min(13rem, 100%);
-  height: 2.5rem;
-  margin: 0;
-  appearance: none;
-  background: linear-gradient(var(--color-dawn), var(--color-dawn)) 0 50% / var(--fill) 4px no-repeat,
-    linear-gradient(rgb(186 216 243 / 35%), rgb(186 216 243 / 35%)) 0 50% / 100% 4px no-repeat;
-  cursor: pointer;
-}
-
-.settings input[type='range']:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.settings input[type='range']::-webkit-slider-thumb {
-  width: 1rem;
-  height: 1.5rem;
-  appearance: none;
-  background: var(--color-paper);
-  clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
-}
-
-.settings input[type='range']::-moz-range-thumb {
-  width: 1rem;
-  height: 1.5rem;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-paper);
-  clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
 }
 
 /* Small landscape screens: keep the list clear of the aircraft. */

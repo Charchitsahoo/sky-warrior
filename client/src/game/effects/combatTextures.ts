@@ -22,6 +22,11 @@ export const CombatTexture = {
   Charge: 'fx-charge',
   DangerBeam: 'fx-danger-beam',
   DangerLine: 'fx-danger-line',
+  Ember: 'fx-ember',
+  Wave: 'fx-wave',
+  Casing: 'fx-casing',
+  BeamGlow: 'fx-beam-glow',
+  Pulse: 'fx-pulse',
 } as const;
 
 /** Small textures for weapons and explosions, painted once when a flight starts. */
@@ -57,6 +62,43 @@ export function createCombatTextures(scene: Phaser.Scene): void {
       [1, 'rgba(255,255,255,0)'],
     ]);
     ctx.fillRect(0, 0, w, w);
+  });
+  makeTexture(scene, CombatTexture.Ember, 32, 32, (ctx, w) => {
+    ctx.fillStyle = radial(ctx, w / 2, [
+      [0, 'rgba(255,255,255,1)'],
+      [0.3, 'rgba(255,255,255,0.85)'],
+      [0.6, 'rgba(255,255,255,0.25)'],
+      [1, 'rgba(255,255,255,0)'],
+    ]);
+    ctx.fillRect(0, 0, w, w);
+  });
+  // Bright front, darker air behind it, like the condensation around a real blast.
+  makeTexture(scene, CombatTexture.Wave, 384, 384, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const distance = Math.hypot(x * 2 - 1, y);
+      const front = Math.exp(-(((distance - 0.93) / 0.022) ** 2));
+      const haze = distance < 0.93 ? Math.max(0, (distance - 0.45) / 0.48) ** 3 : 0;
+      const shadow = Math.exp(-(((distance - 0.86) / 0.03) ** 2));
+      const light = 255 * (1 - 0.35 * shadow);
+      return [light, light * 0.98, light * 0.94, front + haze * 0.34 + shadow * 0.12];
+    });
+  });
+  makeTexture(scene, CombatTexture.Casing, 16, 16, (ctx) => {
+    ctx.fillStyle = '#6d4712';
+    ctx.fillRect(1, 5, 14, 6);
+    ctx.fillStyle = '#f3c569';
+    ctx.fillRect(2, 6, 12, 2);
+    ctx.fillStyle = '#c98c2e';
+    ctx.fillRect(2, 8, 12, 2);
+  });
+  makeTexture(scene, CombatTexture.BeamGlow, 16, 96, (ctx, w, h) => {
+    paint(ctx, w, h, (_x, y) => [255, 255, 255, Math.max(0, 1 - Math.abs(y)) ** 2.2]);
+  });
+  makeTexture(scene, CombatTexture.Pulse, 128, 48, (ctx, w, h) => {
+    paint(ctx, w, h, (x, y) => {
+      const along = x < 0.8 ? x / 0.8 : (1 - x) / 0.2;
+      return [255, 255, 255, along ** 1.6 * Math.max(0, 1 - Math.abs(y)) ** 1.5];
+    });
   });
   createPowerTextures(scene);
   createEnemyTextures(scene);

@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { EffectTexture } from '../backdrop/effectTextures';
+import { EffectTexture, flameFrame } from '../backdrop/effectTextures';
 import { SheetKey } from '../config/assets';
 import type { ShellStyle } from '../config/enemies';
 import type { Shell } from '../systems/EnemyFire';
@@ -89,7 +89,8 @@ export class ShellDisplay {
     const x = shell.x - Math.cos(rotation) * ROCKET.length * 0.46;
     const y = shell.y - Math.sin(rotation) * ROCKET.length * 0.46;
     flame
-      ?.setPosition(x, y)
+      ?.setFrame(flameFrame(clock, shell.y))
+      .setPosition(x, y)
       .setRotation(rotation)
       .setDisplaySize(54 + 9 * Math.sin(clock * 67), 20)
       .setVisible(true);

@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { TextureKey } from '../config/assets';
 import { EffectTexture, SKY_TEXTURE_HEIGHT } from './effectTextures';
+import { createMoonTexture, MOON_TEXTURE } from './moon';
 import type { Mood } from './moods';
 import { SKY_STOPS } from './moods';
 
@@ -35,6 +36,9 @@ interface CloudPlan {
 
 interface Cloud {
   plan: CloudPlan;
+  /** Clouds swell and sink a little, each at its own moment. */
+  phase: number;
+  scale: number;
   image: Phaser.GameObjects.Image;
   y: number;
   width: number;
@@ -112,6 +116,7 @@ export class SkyLayers {
   private readonly stars: Phaser.GameObjects.Image;
   private readonly sun: Phaser.GameObjects.Image;
   private readonly halo: Phaser.GameObjects.Image;
+  private readonly moon: Phaser.GameObjects.Image;
   private readonly rays: Phaser.GameObjects.Image[];
   private readonly floor: Phaser.GameObjects.Rectangle;
   private readonly strips: Strip[];
@@ -132,6 +137,8 @@ export class SkyLayers {
       scene.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth);
     this.halo = light(EffectTexture.Glow, Depth.Sun);
     this.sun = light(EffectTexture.Glow, Depth.Sun + 0.1);
+    createMoonTexture(scene);
+    this.moon = scene.add.image(0, 0, MOON_TEXTURE).setDepth(Depth.Sun + 0.2);
     this.rays = [light(EffectTexture.Rays, Depth.Rays), light(EffectTexture.Rays, Depth.Rays)];
 
     const strip = (key: string, depth: number, values: Omit<Strip, 'tile' | 'pictureHeight'>): Strip => ({
@@ -161,6 +168,8 @@ export class SkyLayers {
     // `x` starts as a fraction of the screen and becomes pixels in `resize`.
     const cloud = (plan: CloudPlan, depth: number): Cloud => ({
       plan,
+      phase: plan.x * 7,
+      scale: 1,
       image: scene.add.image(plan.x, 0, plan.key).setDepth(depth),
       y: plan.y,
       width: plan.width,
@@ -215,6 +224,11 @@ export class SkyLayers {
       .setDisplaySize(height * 2.1 * pulse, height * 2.1 * pulse)
       .setTint(mood.sunColor)
       .setAlpha(mood.sunGlow * 0.62);
+    this.moon
+      .setVisible(mood.moon > 0.01)
+      .setPosition(sunX, sunY)
+      .setDisplaySize(height * 0.115, height * 0.115)
+      .setAlpha(mood.moon);
     this.rays.forEach((ray, i) => {
       const size = height * (i ? 2 : 2.7);
       ray
@@ -242,9 +256,9 @@ export class SkyLayers {
       .setFillStyle(mood.floor)
       .setVisible(floorTop < height);
 
-    for (const cloud of this.clouds) this.drift(cloud, altitude, flow, seconds, mood.clouds, 1);
+    for (const cloud of this.clouds) this.drift(cloud, altitude, flow, seconds, time, mood.clouds, 1);
     for (const cloud of this.foreground) {
-      this.drift(cloud, altitude, flow, seconds, mood.nearClouds, 1 - altitude * 0.6);
+      this.drift(cloud, altitude, flow, seconds, time, mood.nearClouds, 1 - altitude * 0.6);
     }
     this.updateStreaks(flow, seconds, rich);
   }
@@ -254,6 +268,7 @@ export class SkyLayers {
     altitude: number,
     flow: number,
     seconds: number,
+    time: number,
     tint: number,
     alpha: number,
   ): void {
@@ -268,13 +283,18 @@ export class SkyLayers {
       }
       image.x = this.width + image.displayWidth * (0.5 + Math.random() * 0.4);
     }
+    const breath = time * 0.33 + cloud.phase;
+    image.setScale(
+      cloud.scale * (1 + 0.035 * Math.sin(breath)),
+      cloud.scale * (1 + 0.05 * Math.sin(breath * 0.8 + 1)),
+    );
     image.y = (cloud.y - plan.rise * altitude) * this.height;
     image.setTint(tint).setAlpha(plan.alpha * alpha);
   }
 
-  private sizeCloud({ image, width }: Cloud): void {
-    const size = width * this.height;
-    image.setDisplaySize(size, (size * image.height) / image.width);
+  private sizeCloud(cloud: Cloud): void {
+    cloud.scale = (cloud.width * this.height) / cloud.image.width;
+    cloud.image.setScale(cloud.scale);
   }
 
   /** Tiny ice crystals. They stretch into lines when the world speeds up. */

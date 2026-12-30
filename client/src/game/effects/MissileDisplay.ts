@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { EffectTexture } from '../backdrop/effectTextures';
+import { EffectTexture, flameFrame } from '../backdrop/effectTextures';
 import { SheetKey } from '../config/assets';
 import { MISSILE } from '../config/combat';
 import type { Missile } from '../systems/projectiles';
@@ -79,6 +79,7 @@ export class MissileDisplay {
     const power = Math.min(1, (missile.age - (missile.strike ? 0 : MISSILE.dropTime)) * 6);
     const flicker = 0.9 + 0.1 * Math.sin(clock * 71);
     this.flame
+      .setFrame(flameFrame(clock, missile.y))
       .setPosition(x, y)
       .setRotation(rotation)
       .setDisplaySize((30 + 62 * power) * flicker, 19 + 3 * flicker);

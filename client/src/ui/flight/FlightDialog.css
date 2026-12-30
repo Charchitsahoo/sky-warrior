@@ -10,7 +10,7 @@
     rgb(var(--color-ink-rgb) / 74%) 45%,
     rgb(var(--color-ink-rgb) / 48%)
   );
-  animation: dialog-appear 180ms ease-out;
+  animation: dialog-appear 260ms ease-out;
 }
 
 @keyframes dialog-appear {
@@ -20,7 +20,7 @@
 }
 
 .flight-dialog__box {
-  --row: clamp(2.75rem, 9vh, 4.5rem);
+  --row: clamp(2.75rem, 8vh, 4.25rem);
 
   width: min(25rem, 100%);
   margin: auto 0;
@@ -47,7 +47,7 @@
   display: grid;
 }
 
-.flight-dialog__actions button {
+.flight-dialog__actions :is(button, label) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,10 +63,53 @@
   line-height: 1;
   text-align: left;
   text-transform: uppercase;
+  transition:
+    color 160ms ease,
+    padding 260ms var(--ease-out);
+  animation: dialog-entry 420ms var(--ease-out) backwards;
+}
+
+/* The entries arrive one after the other. */
+.flight-dialog__actions > :nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.flight-dialog__actions > :nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.flight-dialog__actions > :nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.flight-dialog__actions > :nth-child(n + 5) {
+  animation-delay: 120ms;
+}
+
+@keyframes dialog-entry {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+/* Settings are smaller than actions, so what to do next stands out. */
+.flight-dialog__actions .flight-dialog__setting {
+  height: calc(var(--row) * 0.72);
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: clamp(0.9375rem, 2.2vh, 1.0625rem);
+  font-weight: 400;
+  text-transform: none;
+}
+
+.flight-dialog__setting .volume-slider {
+  width: 48%;
+  outline: none;
 }
 
 /* The same target frame as in the main menu. It replaces the focus outline. */
-.flight-dialog__actions button:focus {
+.flight-dialog__actions :is(button:focus, label:focus-within) {
   --corner: linear-gradient(var(--color-dawn), var(--color-dawn));
 
   outline: none;
@@ -84,6 +127,14 @@
   color: #fff;
 }
 
+.flight-dialog__actions button:not([role='switch']):focus {
+  padding-left: 1.75rem;
+}
+
+.flight-dialog__actions button:active {
+  color: var(--color-dawn-bright);
+}
+
 .flight-dialog__actions button[role='switch'] span {
   color: var(--color-muted);
 }
@@ -92,6 +143,7 @@
   color: var(--color-dawn-bright);
 }
 
-:root[data-motion='reduced'] :is(.flight-dialog, .flight-dialog__box) {
+:root[data-motion='reduced'] :is(.flight-dialog, .flight-dialog__box, .flight-dialog__actions > *) {
   animation: none;
+  transition: none;
 }

@@ -163,6 +163,20 @@ When one returns it has 70 percent more health and attacks 16 percent faster eac
 blast interrupts an attack, but disables a boss only 40 percent as long. Phase 0 planned two
 other bosses, Stormcaller and Leviathan. They can still come with the campaign.
 
+## Presentation
+
+- **Boss battles:** siren and warning, dark film bars, the boss passes in the distance, then enters
+  with its own weather and music. Its health bar jolts when a part of the armour breaks. After the
+  last hit, time slows down for about 1.5 seconds while it falls and explodes. The victory text
+  follows, and the battle goes on. The player keeps control the whole time.
+- **Explosions** grow with the danger of the enemy, and so does the shake of the screen.
+- **Damage is visible:** the player's aircraft sparks below 60 percent hull, then smokes, and burns
+  when it is critical. Enemies do the same.
+- **After a pause**, time returns to full speed within 0.6 seconds.
+- **Weather and time of day** never change the rules or hide shells: those are drawn in front of
+  the clouds and keep their colour.
+- **Sound:** all enemy guns share one family of sounds. A hull below the critical mark beeps.
+
 ## Modes
 
 - **Campaign:** 9 missions, 3 environments with 3 missions each. The third mission

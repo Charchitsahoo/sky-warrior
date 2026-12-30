@@ -7,8 +7,6 @@ import { openSheet } from './sheets';
 
 /** Drawing order. The player's aircraft is at 30. */
 export const CombatDepth = {
-  /** In front of the sky, but behind the sun, which stays bright. */
-  Gloom: 1.5,
   /** Behind the clouds in front, but in front of the mountains. */
   Distant: 11,
   DangerLine: 25.1,
@@ -33,7 +31,7 @@ export const CombatDepth = {
 } as const;
 
 /** The world streams past, so everything that floats in the air drifts to the left. */
-const WIND = -150;
+export const WIND = -150;
 
 /** `trail` is a little darker than a cloud, so it stays visible in front of one. */
 const SMOKE = { white: 0xf2f4f6, trail: 0xc6ccd4, grey: 0x9b9893, dark: 0x4b4643 } as const;
@@ -59,13 +57,17 @@ export class CombatEffects {
   private readonly smoke: ParticlePool;
   private readonly fire: ParticlePool;
   private readonly sparks: ParticlePool;
-  private readonly debris: ParticlePool;
+  private readonly scrap: ParticlePool;
+  private readonly glow: ParticlePool;
+  private readonly waves: ParticlePool;
+  private readonly casings: ParticlePool;
   private readonly rings: ParticlePool;
   private readonly lights: ParticlePool;
   private readonly glints: ParticlePool;
   private readonly fireballs: Fireball[];
   private readonly frames: number;
   private readonly debrisKinds: number;
+  private readonly pools: readonly ParticlePool[];
   private nextFireball = 0;
 
   constructor(scene: Phaser.Scene) {
@@ -73,22 +75,29 @@ export class CombatEffects {
     this.frames = openSheet(scene, SheetKey.Explosion).count;
     this.debrisKinds = openSheet(scene, SheetKey.Debris).count;
     const add = Phaser.BlendModes.ADD;
-    const { Smoke, Fire, Spark, Ring, Glint } = CombatTexture;
+    const { Smoke, Fire, Spark, Ring, Glint, Ember, Wave, Casing } = CombatTexture;
     this.smoke = new ParticlePool(scene, {
-      texture: Smoke, depth: CombatDepth.Smoke, count: 200, fadeIn: 0.12,
+      texture: Smoke, depth: CombatDepth.Smoke, count: 220, fadeIn: 0.12,
     });
     this.fire = new ParticlePool(scene, { texture: Fire, depth: CombatDepth.Fire, count: 56 });
     this.sparks = new ParticlePool(scene, {
-      texture: Spark, depth: CombatDepth.Sparks, count: 72, streaks: true,
+      texture: Spark, depth: CombatDepth.Sparks, count: 110, streaks: true,
     });
-    this.debris = new ParticlePool(scene, {
-      texture: SheetKey.Debris, depth: CombatDepth.Debris, count: 32,
+    this.scrap = new ParticlePool(scene, {
+      texture: SheetKey.Debris, depth: CombatDepth.Debris, count: 44,
     });
+    this.glow = new ParticlePool(scene, {
+      texture: Ember, depth: CombatDepth.Sparks, count: 110, blend: add,
+    });
+    this.waves = new ParticlePool(scene, { texture: Wave, depth: CombatDepth.Light, count: 12 });
+    this.casings = new ParticlePool(scene, { texture: Casing, depth: CombatDepth.Debris, count: 20 });
     this.rings = new ParticlePool(scene, { texture: Ring, depth: CombatDepth.Light, count: 10 });
     this.lights = new ParticlePool(scene, {
-      texture: EffectTexture.Glow, depth: CombatDepth.Light, count: 16, blend: add,
+      texture: EffectTexture.Glow, depth: CombatDepth.Light, count: 28, blend: add,
     });
     this.glints = new ParticlePool(scene, { texture: Glint, depth: CombatDepth.PowerUps, count: 48 });
+    const { smoke, fire, sparks, scrap, glow, waves, casings, rings, lights, glints } = this;
+    this.pools = [smoke, fire, sparks, scrap, glow, waves, casings, rings, lights, glints];
     this.fireballs = Array.from({ length: 26 }, () => ({
       image: scene.add
         .image(0, 0, SheetKey.Explosion, 0)
@@ -100,20 +109,12 @@ export class CombatEffects {
 
   /** Everything visible now, for checking the performance budget. */
   get live(): number {
-    const { smoke, fire, sparks, debris, rings, lights, glints } = this;
-    const pools = [smoke, fire, sparks, debris, rings, lights, glints];
     const fireballs = this.fireballs.filter(({ image }) => image.visible).length;
-    return pools.reduce((sum, pool) => sum + pool.live, fireballs);
+    return this.pools.reduce((sum, pool) => sum + pool.live, fireballs);
   }
 
   update(seconds: number): void {
-    this.smoke.update(seconds);
-    this.fire.update(seconds);
-    this.sparks.update(seconds);
-    this.debris.update(seconds);
-    this.rings.update(seconds);
-    this.lights.update(seconds);
-    this.glints.update(seconds);
+    for (const pool of this.pools) pool.update(seconds);
     for (const ball of this.fireballs) {
       if (!ball.image.visible) continue;
       ball.age += seconds;
@@ -164,6 +165,9 @@ export class CombatEffects {
     this.light(x, y, 62, 0.1, 0xffd9a0);
     this.fire.emit({ x, y, vx: WIND * 0.5, vy: 0, life: 0.11, from: 24, to: 9 });
     this.spray(x, y, this.rich ? 5 : 2, 420, { direction: Math.PI, spread: 1.1, size: 3.4 });
+    if (!this.rich) return;
+    this.ring(x, y, 46, 0.14, 0xffe2b0);
+    if (Math.random() < 0.5) this.puff(x, y, 'grey', { from: 8, to: 34, life: 0.35, alpha: 0.4 });
   }
 
   /** The laser melts metal. Called many times per second, so each one is small. */
@@ -223,41 +227,55 @@ export class CombatEffects {
     for (let i = 0; i < (this.rich ? 14 : 6); i++) this.glint(x, y, 60 + Math.random() * 90, 0x8f9bff);
   }
 
-  /** A missile of a strike explodes. There are several, so each one is smaller. */
-  smallBlast(x: number, y: number): void {
-    this.light(x, y, 380, 0.2, 0xffc27a);
-    this.fireball(x, y, 150, 0.75, WIND * 0.6, 0);
-    this.ring(x, y, 230, 0.32, 0xfff0d6);
-    this.spray(x, y, this.rich ? 9 : 4, 640, { size: 4 });
-    this.cloud(x, y, this.rich ? 3 : 1, 44, 'dark');
+  /** A shockwave: the air is pressed together and races outwards. */
+  wave(x: number, y: number, size: number, life: number): void {
+    this.waves.emit({ x, y, vx: WIND * 0.4, vy: 0, life, from: size * 0.1, to: size, alpha: 0.85 });
   }
 
-  /** A missile explodes: large fireballs, a shock ring, sparks and thick smoke. */
-  blast(x: number, y: number): void {
-    this.light(x, y, 620, 0.26, 0xffc27a);
-    this.fireball(x, y, 215, 0.95, WIND * 0.6, 0);
-    if (this.rich) this.fireball(x + vary(34), y + vary(34), 150, 0.75, WIND * 0.6 + vary(60), vary(60));
-    this.rings.emit({ x, y, vx: WIND * 0.6, vy: 0, life: 0.38, from: 40, to: 370, alpha: 0.8 });
-    this.spray(x, y, this.rich ? 22 : 9, 760, { size: 4.6 });
-    this.cloud(x, y, this.rich ? 9 : 4, 60, 'dark');
-  }
-
-  /** A boss is gone: a flash, several shock waves, a wall of fire and a rain of wreckage. */
-  annihilate(x: number, y: number, size: number, still: boolean): void {
-    // Reduced motion: no flash that fills the screen.
-    if (!still) this.light(x, y, size * 5.5, 0.6, 0xffffff);
-    this.light(x, y, size * 3, 0.9, 0xffa860);
-    for (const [grow, life] of [[1.5, 0.55], [2.4, 0.8], [3.4, 1.15]] as const) this.ring(x, y, size * grow, life, 0xfff0d6);
-    this.fireball(x, y, size * 0.95, 1.5, WIND * 0.4, -20);
-    const count = this.rich ? 9 : 5;
+  /** Glowing bits that float away and burn out. */
+  embers(x: number, y: number, count: number, size: number): void {
     for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2;
-      const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-      this.fireball(x + dx * size * 0.32, y + dy * size * 0.2, size * (0.3 + Math.random() * 0.25), 1 + Math.random() * 0.5, dx * 130 + WIND * 0.5, dy * 100);
+      const angle = Math.random() * Math.PI * 2;
+      const speed = size * (0.35 + Math.random() * 1.5);
+      this.glow.emit({
+        x: x + vary(size * 0.15),
+        y: y + vary(size * 0.15),
+        vx: Math.cos(angle) * speed + WIND * 0.6,
+        vy: Math.sin(angle) * speed - 40,
+        drag: 1.9,
+        gravity: 95,
+        life: 0.7 + Math.random() * 1.1,
+        from: 9 + Math.random() * 9,
+        to: 3,
+        tint: Math.random() < 0.5 ? 0xffb04a : 0xff7a2a,
+      });
     }
-    for (const share of [-0.3, 0, 0.3]) this.breakUp(x + size * share, y, size * 0.5, share * 500, -90);
-    this.spray(x, y, this.rich ? 40 : 16, 1050, { size: 5.5 });
-    this.cloud(x, y, this.rich ? 16 : 7, size * 0.32, 'dark');
+  }
+
+  /** Damaged wiring: a few sparks and a cold flash. */
+  crackle(x: number, y: number): void {
+    this.light(x, y, 58, 0.08, 0xbfe3ff);
+    this.spray(x, y, this.rich ? 5 : 2, 330, { size: 3 });
+  }
+
+  /** Light that is drawn into one point, before something powerful is fired. */
+  gather(x: number, y: number, radius: number, tint: number): void {
+    const angle = Math.random() * Math.PI * 2;
+    const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+    const life = 0.32;
+    this.glow.emit({
+      x: x + dx * radius, y: y + dy * radius, vx: (-dx * radius) / life, vy: (-dy * radius) / life,
+      life, from: 16, to: 5, tint,
+    });
+  }
+
+  /** An empty cartridge falls out of the gun. */
+  casing(x: number, y: number): void {
+    if (!this.rich) return;
+    this.casings.emit({
+      x, y, vx: WIND * 1.7 + vary(50), vy: -70 + vary(50), gravity: 760, life: 0.7,
+      from: 9, to: 9, rotation: Math.random() * 6, spin: vary(22),
+    });
   }
 
   /** A shell is stopped before it hits anything. */
@@ -265,28 +283,23 @@ export class CombatEffects {
     this.glints.emit({ x, y, vx: WIND * 0.4 + vary(50), vy: vary(50), life: 0.4, from: 26, to: 6, tint: 0xff8ac4, spin: vary(5) });
   }
 
-  /** The flash of an enemy gun. */
-  enemyMuzzle(x: number, y: number): void {
-    this.light(x, y, 74, 0.09, 0xff7ab8);
+  /** The flash of an enemy gun. `size` is larger for the guns of a boss. */
+  enemyMuzzle(x: number, y: number, size = 74): void {
+    this.light(x, y, size, 0.09, 0xff7ab8);
+    if (size > 100) this.light(x, y, size * 0.45, 0.06, 0xffffff);
   }
 
-  /** An aircraft breaks up. `size` is its width. */
-  breakUp(x: number, y: number, size: number, vx: number, vy: number): void {
-    const drift = WIND * 0.5 + vx * 0.3;
-    this.light(x, y, size * 2.6, 0.18, 0xffb066);
-    this.fireball(x, y, size * 0.95, 0.7, drift, vy * 0.3);
-    this.spray(x, y, this.rich ? 10 : 4, 520, { size: 3.8 });
-    this.cloud(x, y, this.rich ? 5 : 2, size * 0.3, 'grey');
-    const pieces = Math.round((size / 30) * (this.rich ? 1 : 0.5));
-    for (let i = 0; i < pieces; i++) {
+  /** Pieces of metal that fly off in all directions. */
+  debris(x: number, y: number, count: number, size: number, vx: number, vy: number): void {
+    for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 90 + Math.random() * 260;
-      const length = size * (0.08 + Math.random() * 0.12);
-      this.debris.emit({
+      const speed = 90 + Math.random() * (170 + size * 0.5);
+      const length = Math.min(46, 10 + size * (0.04 + Math.random() * 0.09));
+      this.scrap.emit({
         x: x + vary(size * 0.2),
         y: y + vary(size * 0.08),
-        vx: drift + Math.cos(angle) * speed,
-        vy: vy * 0.3 + Math.sin(angle) * speed - 90,
+        vx: vx + Math.cos(angle) * speed,
+        vy: vy + Math.sin(angle) * speed - 90,
         gravity: 620,
         drag: 0.6,
         life: 0.8 + Math.random() * 0.7,
@@ -318,11 +331,11 @@ export class CombatEffects {
       .setVisible(true);
   }
 
-  private light(x: number, y: number, size: number, life: number, tint: number): void {
+  light(x: number, y: number, size: number, life: number, tint: number): void {
     this.lights.emit({ x, y, vx: WIND * 0.5, vy: 0, life, from: size, to: size * 0.7, tint });
   }
 
-  private cloud(x: number, y: number, count: number, spread: number, color: SmokeColor): void {
+  cloud(x: number, y: number, count: number, spread: number, color: SmokeColor): void {
     for (let i = 0; i < count; i++) {
       this.puff(x + vary(spread), y + vary(spread * 0.7), color, {
         from: spread * 0.7,
@@ -334,7 +347,7 @@ export class CombatEffects {
     }
   }
 
-  private spray(
+  spray(
     x: number,
     y: number,
     count: number,

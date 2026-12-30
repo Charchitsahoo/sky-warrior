@@ -12,9 +12,9 @@ database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-datab
 | 4 | Weapons and combat | Done |
 | 5 | Power-ups, weapon upgrades and special abilities | Done |
 | 6 | Enemy aircraft, formations, bosses and difficulty | Done |
-| 7 | Missions and progression | Not started |
-| 8 | Hangar and customization | Not started |
-| 9 | Audio and polish | Not started |
+| 7 | Missions and progression | Skipped for now |
+| 8 | Hangar and customization | Skipped for now |
+| 9 | Advanced graphics, audio, weather, cinematic bosses and polish | Done |
 | 10 | Multiplayer foundation | Not started |
 | 11 | Multiplayer battles | Not started |
 | 12 | Session records and room scoreboards, in memory | Not started |

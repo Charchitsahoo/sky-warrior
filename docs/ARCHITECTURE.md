@@ -74,10 +74,10 @@ client/                      Frontend, deployed to Vercel
       input/                 Keyboard and HUD buttons, other devices later
       entities/              Player, its physics and health, enemies, power-ups
       systems/               Combat rules, weapons, abilities, waves, collisions, camera
-      effects/               Draws the battle: bullets, laser, shield, EMP, explosions
+      effects/               Draws the battle: weapons, damage, explosions, weather
     navigation/              Addresses such as #/menu/settings
     settings/                Settings in React state, shared through a context
-    audio/                   Menu sounds, made in code
+    audio/                   Sound engine, effects and music, all made in code
     ui/
       components/            Reusable UI pieces
       icons/                 Original line icons
@@ -186,9 +186,44 @@ and collisions only know `Foe`, so a boss needed no special case in any of them.
 all shells. `bossAttacks.ts` holds one small function per shell pattern. Numbers are in
 `config/enemies.ts` and `config/bosses.ts`.
 
+### One event, several listeners
+`Combat` still reports to one `CombatEvents`. `broadcast` passes every event on to the picture
+(`CombatDisplay`) and to the sound (`CombatSounds`). Neither knows the other, and the rules did
+not change for Phase 9. Explosions are the exception: `Explosions` itself tells the sound that
+it has started one, because a wreck explodes later than the enemy is shot down.
+
+### Sound without files
+Every sound effect and instrument is a small function in `audio/effects.ts` and
+`audio/instruments.ts` that calculates samples. `soundWorker.ts` runs them once, in a thread of its
+own, so the game never waits: 44 sounds, 7.5 MB in memory, less than one second on the reference
+machine, 9 KB to download. The music is a list of notes in `songs.ts`. `Sequencer` reads it step
+by step, and `MusicPlayer` plans the notes 0.2 seconds ahead on the clock of the sound card, so a
+slow frame never disturbs the rhythm.
+
+`SoundEngine` creates its audio context with the first click or key press, never earlier, because
+browsers block it otherwise. The path is: source -> music, effects or loops -> master volume ->
+limiter. At most 26 effects play at once, and each has a shortest pause before it repeats. Leaving
+a flight ends its loops. The context stops while the page is hidden or the sound is off.
+
+### Weather and light
+`Weather` and `dayCycle.ts` are plain TypeScript and tested. `Atmosphere` mixes time of day, clouds
+and the sky of a boss into one `Mood`, about eight times per second. `SkyLayers` and all aircraft
+are tinted with it. `WeatherDisplay` needs only a few large pictures: two repeating rain textures, one
+layer of dark clouds and one lightning bolt. Strikes are at least 3.6 seconds apart, because fast
+flashes can cause seizures, and reduced motion leaves the flash out.
+
+### Explosions as data
+`config/explosions.ts` lists the layers of every explosion: fireballs, sparks, embers, debris,
+burning wreckage, smoke, shockwave and shake. `Explosions` builds all of them with the same code.
+
+### Slow computers
+`FrameGuard` watches the frame time. If it stays above 23 ms for 2.5 seconds, the flight continues
+with fewer particles and pixels. Browsers also limit pages on purpose, for example to 30 frames per
+second when saving battery. If frames are not shorter after 4 seconds, the full picture returns.
+
 ### Object pools for bullets and particles
 All bullets, missiles, enemy pictures and particles are created when a flight starts and
-then reused: 72 bullets, 10 missiles, 220 enemy shells, 4 power-ups, and at most about 400 particles. When a particle pool
+then reused: 72 bullets, 10 missiles, 220 enemy shells, 4 power-ups, and about 400 visible particles in the largest explosion. When a particle pool
 is busy, its oldest particle is taken. This avoids memory churn, which is the usual cause
 of stutter in browser shooters.
 
@@ -255,6 +290,15 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
   fire and double damage, twelve enemies): 11 to 16 ms per frame in two runs, where the empty
   sky took 10 to 11 ms. The game's own code needs about 1.5 ms of that. 10 draw calls, at most
   312 particles.
+- Phase 9 at 1800 x 1013, measured with the same script before and after (median, then the slowest
+  5 percent). The new effects cost no more than the old ones, because they reuse the same pools.
+
+| Scene | Phase 6 | Phase 9 |
+| --- | --- | --- |
+| Empty sky | 9.0 / 10.8 ms | 8.5 / 10.4 ms |
+| Thunderstorm | - | 10.6 / 16.6 ms |
+| Obsidian against triple spread | 11.2 / 14.0 ms | 9.9 / 13.2 ms |
+| Final explosion of a boss | 16.1 / 19.3 ms | 11.8 to 14.3 / 15.0 to 16.8 ms |
 
 ## Dependencies
 

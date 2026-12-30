@@ -7,7 +7,10 @@ export interface Preferences {
   update: (change: Partial<Settings>) => void;
   /** The result of the motion setting and the operating system's own setting. */
   reducedMotion: boolean;
-  sounds: Pick<SoundEngine, 'hover' | 'select' | 'back' | 'boost'>;
+  sounds: Pick<
+    SoundEngine,
+    'hover' | 'select' | 'back' | 'boost' | 'play' | 'loop' | 'music' | 'jingle' | 'setPaused' | 'stopLoops'
+  >;
 }
 
 export const PreferencesContext = createContext<Preferences | null>(null);

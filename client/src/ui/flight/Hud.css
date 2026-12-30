@@ -12,6 +12,7 @@
   padding: clamp(0.75rem, 2.2vw, 1.75rem);
   animation: hud-appear 700ms 500ms backwards;
   gap: 0 1rem;
+  isolation: isolate;
   pointer-events: none;
   user-select: none;
 }
@@ -55,18 +56,73 @@
 .hud__bar {
   width: clamp(5rem, 12vw, 10rem);
   height: 0.75rem;
-  background: linear-gradient(
-    90deg,
-    var(--hull, var(--color-sky-low)) calc(var(--level, 1) * 100%),
-    rgb(186 216 243 / 20%) 0
-  );
+  position: relative;
+  background: rgb(186 216 243 / 20%);
   mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent 0 10%);
+}
+
+.hud__bar i {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--level, 1));
+  transform-origin: left;
+}
+
+.hud__level {
+  background: var(--hull, var(--color-sky-low));
+  transition: transform 160ms ease-out;
+}
+
+/* What was just lost stays visible for a moment. */
+.hud__lost {
+  background: #ffe3b8;
+  transition: transform 450ms 260ms ease-out;
 }
 
 .hud__hull.is-low {
   --hull: var(--color-alert);
 
   border-color: var(--color-alert);
+  animation: hull-low 1.25s ease-in-out infinite;
+}
+
+@keyframes hull-low {
+  50% {
+    box-shadow: 0 0 1.375rem rgb(255 123 107 / 65%);
+  }
+}
+
+/* Two dark bars, as in a film. They lie below the instruments and hide nothing. */
+.hud__cinema {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.hud__cinema::before,
+.hud__cinema::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 7.5vh;
+  background: #050d1a;
+  content: '';
+  transition: transform 700ms var(--ease-out);
+}
+
+.hud__cinema::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+
+.hud__cinema::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+
+.hud__cinema.is-on::before,
+.hud__cinema.is-on::after {
+  transform: none;
 }
 
 /* Red light from the edges after a hit. */
@@ -115,6 +171,7 @@
   font-size: 1.875rem;
   font-weight: 700;
   line-height: 1;
+  transform-origin: right;
 }
 
 .hud .tape--left {
@@ -151,6 +208,13 @@
     flex-direction: column-reverse;
     align-items: center;
     gap: 0.75rem;
+  }
+}
+
+/* The pause menu has the same switch. */
+@media (max-width: 75rem) {
+  .hud__sound {
+    display: none;
   }
 }
 
@@ -191,6 +255,13 @@
   }
 }
 
+/* The smallest phones on their side: weapons matter more than speed and altitude. */
+@media (max-height: 30rem) and (max-width: 50rem) {
+  .hud .tape {
+    display: none;
+  }
+}
+
 @media (max-height: 30rem) {
   .hud__mission h1 {
     font-size: 1.5rem;
@@ -207,6 +278,9 @@
   }
 }
 
-:root[data-motion='reduced'] .hud {
+:root[data-motion='reduced'] :is(.hud, .hud__hull, .hud__bar i, .hud__cinema)::before,
+:root[data-motion='reduced'] :is(.hud, .hud__hull, .hud__bar i, .hud__cinema)::after,
+:root[data-motion='reduced'] :is(.hud, .hud__hull, .hud__bar i) {
   animation: none;
+  transition: none;
 }

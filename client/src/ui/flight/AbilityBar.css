@@ -44,6 +44,27 @@
     0 0 1.125rem rgb(255 181 116 / 60%);
 }
 
+/* One pulse at the moment in which it can be used again. */
+.ability[data-state='ready'] .ability__dial::after {
+  position: absolute;
+  inset: 0;
+  animation: ability-ready 650ms ease-out both;
+  border: 2px solid var(--color-dawn-bright);
+  border-radius: 50%;
+  content: '';
+}
+
+@keyframes ability-ready {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
 .ability[data-state='ready']:hover .ability__dial {
   filter: brightness(1.25);
 }
@@ -146,4 +167,8 @@
   .ability__seconds {
     font-size: 1.375rem;
   }
+}
+
+:root[data-motion='reduced'] .ability__dial::after {
+  display: none;
 }

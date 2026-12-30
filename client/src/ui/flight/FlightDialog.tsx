@@ -3,6 +3,9 @@ import { useEffect, useId, useRef } from 'react';
 import { usePreferences } from '../../settings/PreferencesContext';
 import './FlightDialog.css';
 
+/** Everything that can be highlighted. Sliders are off while the sound is off. */
+const ENTRIES = 'button, input:not([disabled])';
+
 const STEP: Partial<Record<string, number>> = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 };
 
 interface FlightDialogProps {
@@ -11,7 +14,7 @@ interface FlightDialogProps {
   details?: ReactNode;
   /** Milliseconds in which keys do nothing, so battle keys cannot press a button. */
   guard?: number;
-  /** The buttons. */
+  /** Buttons, and labels with a slider inside. */
   children: ReactNode;
 }
 
@@ -38,9 +41,9 @@ export function FlightDialog({ title, details, guard = 0, children }: FlightDial
     const step = STEP[event.code];
     if (step === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    const buttons = [...(listRef.current?.querySelectorAll('button') ?? [])];
-    const index = buttons.findIndex((button) => button === document.activeElement);
-    buttons[(index + step + buttons.length) % buttons.length]?.focus();
+    const entries = [...(listRef.current?.querySelectorAll<HTMLElement>(ENTRIES) ?? [])];
+    const index = entries.findIndex((entry) => entry === document.activeElement);
+    entries[(index + step + entries.length) % entries.length]?.focus();
   };
 
   return (
@@ -52,7 +55,9 @@ export function FlightDialog({ title, details, guard = 0, children }: FlightDial
         if (!pressedHere.current) event.preventDefault();
       }}
       // A click beside the buttons must not take the keyboard away from them.
-      onMouseDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
     >
       <div
         className="flight-dialog__box"
@@ -67,7 +72,11 @@ export function FlightDialog({ title, details, guard = 0, children }: FlightDial
           className="flight-dialog__actions"
           onPointerOver={(event) => {
             // As in the main menu, the pointer and the keyboard share one highlight.
-            if (event.target instanceof Element) event.target.closest('button')?.focus();
+            // Not while a slider is being pulled across other entries.
+            if (event.buttons !== 0 || !(event.target instanceof Element)) return;
+            const entry = event.target.closest('button, label');
+            const target = entry instanceof HTMLLabelElement ? entry.control : entry;
+            if (target instanceof HTMLElement && target !== document.activeElement) target.focus();
           }}
           onFocus={() => sounds.hover()}
         >

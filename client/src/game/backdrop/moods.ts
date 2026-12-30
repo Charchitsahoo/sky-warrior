@@ -11,6 +11,8 @@ export interface Mood {
   sunGlow: number;
   rays: number;
   stars: number;
+  /** 1 while the light of the sky is the moon. */
+  moon: number;
   farMountains: number;
   nearMountains: number;
   farClouds: number;
@@ -31,6 +33,7 @@ const DAY: Mood = {
   sunGlow: 0.85,
   rays: 0.34,
   stars: 0,
+  moon: 0,
   farMountains: 0xd3e4f6,
   nearMountains: 0xf4f8ff,
   farClouds: 0xffffff,
@@ -49,6 +52,7 @@ const DUSK: Mood = {
   sunGlow: 0.5,
   rays: 0.1,
   stars: 0.6,
+  moon: 0,
   farMountains: 0x37577f,
   nearMountains: 0x2b4569,
   farClouds: 0x456893,
@@ -161,6 +165,7 @@ export function mixMood(a: Mood, b: Mood, t: number): Mood {
     sunGlow: amount(a.sunGlow, b.sunGlow),
     rays: amount(a.rays, b.rays),
     stars: amount(a.stars, b.stars),
+    moon: amount(a.moon, b.moon),
     farMountains: color(a.farMountains, b.farMountains),
     nearMountains: color(a.nearMountains, b.nearMountains),
     farClouds: color(a.farClouds, b.farClouds),
@@ -176,13 +181,4 @@ export function moodFor(view: BackdropView, scroll: number): Mood {
   if (view !== 'landing') return MENU[view];
   const t = Math.min(1, scroll / 0.45);
   return mixMood(DAY, DUSK, t * t * (3 - 2 * t));
-}
-
-/** Seconds from clear day to warm light and back. */
-const LIGHT_CYCLE = 220;
-
-/** The light during a flight. It changes so slowly that no change is ever visible. */
-export function flightMood(seconds: number): Mood {
-  const warmth = 0.5 - 0.5 * Math.cos((seconds / LIGHT_CYCLE) * Math.PI * 2);
-  return mixMood(MENU.flight, MENU.campaign, warmth * 0.9);
 }

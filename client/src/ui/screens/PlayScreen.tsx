@@ -14,7 +14,7 @@ import './screens.css';
 /** The game canvas with its instruments, pause menu and result on top. */
 export function PlayScreen() {
   const { settings, reducedMotion, sounds } = usePreferences();
-  const [link] = useState(() => new FlightLink());
+  const [link] = useState(() => new FlightLink(sounds));
   const [profile] = useState<GameProfile>(() => ({ kind: 'flight', link }));
   const [status, setStatus] = useState<GameStatus>({ phase: 'loading', progress: null });
   const screenRef = useRef<HTMLElement>(null);
@@ -25,6 +25,11 @@ export function PlayScreen() {
   useEffect(() => {
     link.setPreferences(settings.graphics, reducedMotion);
   }, [link, settings.graphics, reducedMotion]);
+
+  useEffect(() => {
+    sounds.setPaused(paused);
+    return () => sounds.setPaused(false);
+  }, [sounds, paused]);
 
   const setPaused = (next: boolean): void => {
     if (next) sounds.back();
@@ -70,7 +75,12 @@ export function PlayScreen() {
   };
 
   return (
-    <main ref={screenRef} className="play-screen" tabIndex={-1} aria-label="Quick battle">
+    <main
+      ref={screenRef}
+      className={`play-screen${paused || result ? ' has-dialog' : ''}`}
+      tabIndex={-1}
+      aria-label="Quick battle"
+    >
       <PhaserGame profile={profile} onStatusChange={setStatus} />
       {status.phase === 'error' ? (
         <ErrorScreen error={status.error} />

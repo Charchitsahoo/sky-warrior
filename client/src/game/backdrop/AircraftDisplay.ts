@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { aircraftFrameKey, aircraftDataKey } from '../config/assets';
 import type { AircraftView } from '../config/assets';
-import { EffectTexture } from './effectTextures';
+import { EffectTexture, flameFrame } from './effectTextures';
 import { ExhaustTrail } from './ExhaustTrail';
 
 type Point = readonly [x: number, y: number];
@@ -63,11 +63,13 @@ export class AircraftDisplay {
   private readonly exhaust: ExhaustTrail;
   private readonly vapour: Phaser.GameObjects.Image[];
   private readonly style: (typeof EXHAUST)[keyof typeof EXHAUST];
+  private readonly animated: boolean;
   private exhaustClock = 0;
   private nextNozzle = 0;
 
   constructor(scene: Phaser.Scene, { view, depth, enginesInFront, exhaust = 'calm' }: AircraftOptions) {
     this.style = EXHAUST[exhaust];
+    this.animated = exhaust === 'strong';
     this.data = scene.cache.json.get(aircraftDataKey(view)) as AircraftData;
     this.keys = this.data.frames.map((_, i) => aircraftFrameKey(view, i));
     const firstKey = this.keys[0] ?? '';
@@ -148,6 +150,7 @@ export class AircraftDisplay {
     nozzles.forEach((nozzle, i) => {
       const flicker = 0.93 + 0.05 * Math.sin(seconds * 41 + i * 2) + 0.04 * Math.sin(seconds * 67 + i);
       const power = pose.throttle * flicker;
+      if (this.animated) this.plumes[i]?.setFrame(flameFrame(seconds, i * 3));
       this.plumes[i]
         ?.setPosition(nozzle.x, nozzle.y)
         .setRotation(angle)
@@ -167,8 +170,11 @@ export class AircraftDisplay {
       this.vapour[i]
         ?.setPosition(tip.x, tip.y)
         .setRotation(angle)
-        .setDisplaySize(pose.width * 0.34, pose.width * 0.007)
-        .setAlpha(pose.alpha * Math.min(0.5, 0.1 + 0.05 * Math.abs(pose.bank)));
+        .setDisplaySize(
+          pose.width * (0.3 + 0.045 * Math.abs(pose.bank)),
+          pose.width * (0.006 + 0.0007 * Math.abs(pose.bank)),
+        )
+        .setAlpha(pose.alpha * Math.min(0.85, 0.1 + 0.06 * Math.abs(pose.bank)));
     });
 
     this.emitExhaust(nozzles, direction, pose, delta / 1000);

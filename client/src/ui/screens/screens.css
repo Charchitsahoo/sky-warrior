@@ -12,6 +12,19 @@
   isolation: isolate;
 }
 
+/* The battle steps back behind a menu, and comes forward again. */
+.play-screen canvas {
+  transition: filter 280ms ease-out;
+}
+
+.play-screen.has-dialog canvas {
+  filter: blur(3px) saturate(0.7) brightness(0.9);
+}
+
+:root[data-motion='reduced'] .play-screen canvas {
+  transition: none;
+}
+
 /* It only holds the keyboard focus while flying. */
 .play-screen:focus {
   outline: none;
@@ -100,6 +113,13 @@
   color: var(--color-ink);
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background 180ms ease,
+    scale 160ms var(--ease-out);
+}
+
+.screen__button:active {
+  scale: 0.96;
 }
 
 .screen__button:hover {

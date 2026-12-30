@@ -6,6 +6,9 @@ const ZOOM = 1.045;
 /** Pulls in a little further at full speed. */
 const SPEED_ZOOM = 0.02;
 const FOLLOW = 2.6;
+/** Pulls in while a boss falls, and lets go slowly afterwards. */
+const FOCUS_ZOOM = 0.035;
+const FOCUS_FOLLOW = 1.6;
 
 /** The strongest shake, in world units, and how long it takes to end, in seconds. */
 const SHAKE = 15;
@@ -18,6 +21,7 @@ export class FlightCamera {
   private x = 0;
   private y = 0;
   private push = 0;
+  private focus = 0;
   private trauma = 0;
   private clock = 0;
 
@@ -30,18 +34,26 @@ export class FlightCamera {
     this.trauma = Math.min(1, this.trauma + strength);
   }
 
-  /** `x` and `y` run from -1 to 1 across the screen. `speed` runs from -1 to 1. */
-  update(view: View, x: number, y: number, speed: number, seconds: number, still: boolean): void {
+  /**
+   * `x` and `y` run from -1 to 1 across the screen. `speed` runs from -1 to 1.
+   * `focused` is true during a moment that matters more than the overview.
+   */
+  update(
+    view: View,
+    { x, y, speed, focused, still }: { x: number; y: number; speed: number; focused: boolean; still: boolean },
+    seconds: number,
+  ): void {
     const settle = 1 - Math.exp(-seconds * FOLLOW);
     this.x += ((still ? 0 : x) - this.x) * settle;
     this.y += ((still ? 0 : y) - this.y) * settle;
     this.push += ((still ? 0 : Math.max(0, speed)) - this.push) * settle;
+    this.focus += ((focused && !still ? 1 : 0) - this.focus) * (1 - Math.exp(-seconds * FOCUS_FOLLOW));
     this.clock += seconds;
     this.trauma = still ? 0 : Math.max(0, this.trauma - seconds / SHAKE_TIME);
 
     // Squared, so small hits stay subtle. The extra zoom makes room for the movement.
     const shake = this.trauma ** 2;
-    const zoom = ZOOM + SPEED_ZOOM * this.push + SHAKE_ZOOM * shake;
+    const zoom = ZOOM + SPEED_ZOOM * this.push + FOCUS_ZOOM * this.focus + SHAKE_ZOOM * shake;
     const room = (1 - 1 / zoom) / 2;
     const at = (size: number, follow: number, wave: number): number => {
       const offset = follow * room * size + wave * shake * SHAKE;

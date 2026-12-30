@@ -29,9 +29,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => sounds.attach(), [sounds]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.code !== 'KeyM' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      setSettings((current) => ({ ...current, sound: !current.sound }));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+  const { sound, volume, music, effects } = settings;
   useEffect(
-    () => sounds.configure(settings.sound, settings.volume),
-    [sounds, settings.sound, settings.volume],
+    () => sounds.configure({ sound, volume, music, effects }),
+    [sounds, sound, volume, music, effects],
   );
   useEffect(() => {
     // Lets the style sheets follow the in-game setting as well.

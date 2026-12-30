@@ -12,6 +12,9 @@ export function ControlKeys() {
         <span>
           <kbd>Esc</kbd> Pause
         </span>
+        <span>
+          <kbd>M</kbd> Sound
+        </span>
       </p>
       <p className="keys__touch">You need a keyboard to fly. Touch controls come later.</p>
     </div>

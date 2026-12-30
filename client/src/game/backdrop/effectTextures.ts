@@ -13,6 +13,16 @@ export const EffectTexture = {
 
 export const SKY_TEXTURE_HEIGHT = 256;
 
+/** The flame moves: its pictures follow each other in a loop. */
+const FLAME = { width: 256, height: 64, frames: 8, perSecond: 26 } as const;
+const FLAME_NAMES = Array.from({ length: FLAME.frames }, (_, i) => `flame-${i}`);
+
+/** Which picture of the flame to show. Different `offset`s keep engines out of step. */
+export function flameFrame(clock: number, offset = 0): string {
+  const frame = Math.floor(Math.abs(clock * FLAME.perSecond + offset)) % FLAME.frames;
+  return FLAME_NAMES[frame] ?? 'flame-0';
+}
+
 type Paint = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
 /** Paints a texture once. Later calls with the same key do nothing. */
@@ -57,7 +67,14 @@ export function createEffectTextures(scene: Phaser.Scene): void {
     }
   });
   make(EffectTexture.Plume, 512, 128, paintPlume);
-  make(EffectTexture.Flame, 256, 64, paintFlame);
+  make(EffectTexture.Flame, FLAME.width, FLAME.height * FLAME.frames, (ctx) => {
+    for (let i = 0; i < FLAME.frames; i++) paintFlame(ctx, i);
+  });
+  const flame = scene.textures.get(EffectTexture.Flame);
+  for (let i = 0; i < FLAME.frames; i++) {
+    const name = `flame-${i}`;
+    if (!flame.has(name)) flame.add(name, 0, 0, i * FLAME.height, FLAME.width, FLAME.height);
+  }
   make(EffectTexture.Puff, 128, 128, (ctx, w) => {
     ctx.fillStyle = radial(ctx, w / 2, [
       [0, 'rgba(255,255,255,0.55)'],
@@ -140,23 +157,31 @@ function paintPlume(ctx: CanvasRenderingContext2D, w: number, h: number): void {
  * The same flame for bright skies. Here the colour stays strong up to the edge and
  * only the opacity fades, so it can be drawn normally instead of as added light.
  */
-function paintFlame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+function paintFlame(ctx: CanvasRenderingContext2D, frame: number): void {
+  const { width: w, height: h, frames } = FLAME;
+  const phase = (frame / frames) * Math.PI * 2;
   const image = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const along = 1 - x / w;
-      const across = Math.abs(y - h / 2) / (h / 2);
-      const radius = 0.62 * (1 - along) ** 0.55 + 0.05;
-      const heat = Math.max(0, 1 - (across / radius) ** 2) * (1 - along) ** 1.25;
+      // Waves run from the nozzle to the tip and get wider on the way.
+      const sway = 0.13 * along * Math.sin(along * 10 - phase);
+      const across = Math.abs((y - h / 2) / (h / 2) - sway);
+      const pulse = 1 + 0.13 * along * Math.sin(along * 17 - phase * 2);
+      const radius = (0.6 * (1 - along) ** 0.55 + 0.05) * pulse;
+      const tongues = 1 - 0.4 * along * (0.5 + 0.5 * Math.sin(along * 27 - phase * 2 + across * 6));
+      const heat = Math.max(0, 1 - (across / radius) ** 2) * (1 - along) ** 1.25 * tongues;
       const core = Math.max(0, 1 - across / (radius * 0.6)) * (1 - along) ** 2;
+      const knots = (0.5 + 0.5 * Math.cos(along * 40)) ** 5 * Math.max(0, 1 - across / 0.2) * (1 - along) ** 2;
       const i = (y * w + x) * 4;
       image.data[i] = 255;
-      image.data[i + 1] = 255 * Math.min(1, 0.42 + heat * 0.3 + core * 0.6);
-      image.data[i + 2] = 255 * Math.min(1, 0.1 + heat * 0.14 + core * 0.95);
-      image.data[i + 3] = 255 * Math.min(1, heat * 1.05);
+      image.data[i + 1] = 255 * Math.min(1, 0.42 + heat * 0.3 + core * 0.6 + knots * 0.4);
+      image.data[i + 2] = 255 * Math.min(1, 0.1 + heat * 0.14 + core * 0.95 + knots * 0.5);
+      // The outermost rows stay empty, so the pictures cannot show through to each other.
+      image.data[i + 3] = y === 0 || y === h - 1 ? 0 : 255 * Math.min(1, heat * 1.05);
     }
   }
-  ctx.putImageData(image, 0, 0);
+  ctx.putImageData(image, 0, frame * h);
 }
 
 /** Random numbers that are the same on every visit. */

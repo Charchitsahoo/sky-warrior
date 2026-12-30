@@ -16,12 +16,12 @@ const MAX_PIXEL_RATIO = 1.5;
 export function fillCanvas(
   game: Phaser.Game,
   parent: HTMLElement,
-  preferences: { readonly quality: BackdropQuality },
+  preferences: { readonly quality: BackdropQuality; readonly overloaded?: boolean },
 ): void {
   const fill = (): void => {
     const { width, height } = parent.getBoundingClientRect();
     if (width < 1 || height < 1) return;
-    const budget = Math.sqrt(MAX_PIXELS[preferences.quality] / (width * height));
+    const budget = Math.sqrt(MAX_PIXELS[preferences.overloaded ? 'performance' : preferences.quality] / (width * height));
     const ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO, budget);
     game.scale.resize(Math.round(width * ratio), Math.round(height * ratio));
     game.canvas.style.width = '100%';

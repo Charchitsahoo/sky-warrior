@@ -48,6 +48,14 @@ const pressCode = (code: string): Promise<void> =>
 
 const click = (element: HTMLElement): Promise<void> => act(async () => element.click());
 
+/** Moves a slider as the browser does it. React only listens to the original setter. */
+const slide = (label: string, value: number): Promise<void> =>
+  act(async () => {
+    const slider = find('input', label);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(slider, String(value));
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
 async function openAt(hash: string): Promise<void> {
   window.location.hash = hash;
   await act(async () => root.render(<App />));
@@ -111,17 +119,29 @@ describe('App', () => {
 
   it('keeps settings while the app runs, and stores nothing in the browser', async () => {
     await openAt('#/menu/settings');
+    expect(find('[role="switch"]', 'Sound').getAttribute('aria-checked')).toBe('true');
+    await slide('Music', 25);
     await click(find('[role="switch"]', 'Sound'));
     await click(find('.choice label', 'Performance'));
     await press('Escape');
     await until(() => host.querySelector('.menu-list'));
-    expect(find('.icon-button', 'Turn sound off')).toBeTruthy();
+    expect(find('.icon-button', 'Turn sound on')).toBeTruthy();
 
     await click(find('.menu-list a', 'Settings'));
     await until(() => host.querySelector('.settings'));
-    expect(find('[role="switch"]', 'Sound').getAttribute('aria-checked')).toBe('true');
+    expect(find('[role="switch"]', 'Sound').getAttribute('aria-checked')).toBe('false');
+    const music = find('input', 'Music') as HTMLInputElement;
+    expect([music.value, music.disabled]).toEqual(['25', true]);
     expect(host.querySelector<HTMLInputElement>('[value="performance"]')?.checked).toBe(true);
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
+  });
+
+  it('turns the sound off and on with M, on every screen', async () => {
+    await openAt('#/');
+    await pressCode('KeyM');
+    expect(find('.icon-button', 'Turn sound on')).toBeTruthy();
+    await pressCode('KeyM');
+    expect(find('.icon-button', 'Turn sound off')).toBeTruthy();
   });
 
   it('shows the error screen when a required file is missing', async () => {
@@ -144,7 +164,7 @@ describe('Quick battle', () => {
   };
   const NOW: Telemetry = {
     speedKmh: 900, altitudeFeet: 26_000, hull: 1, hurt: 0, score: 0, kills: 0, wave: 0,
-    boss: null, warning: null, level: 1, gun: 'ready', heat: 0, missiles: 8, missileReady: 1, pickup: null, refusal: null,
+    boss: null, warning: null, victory: null, cinema: false, level: 1, gun: 'ready', heat: 0, missiles: 8, missileReady: 1, pickup: null, refusal: null,
     buffs: { shield: { left: 0, share: 0 }, rapid: { left: 0, share: 0 }, double: { left: 0, share: 0 } },
     abilities: {
       strike: { left: 2, readiness: 1, waiting: 0 },
@@ -207,7 +227,7 @@ describe('Quick battle', () => {
     await report({ warning: { name: 'Ironclad', title: 'Flying fortress' } });
     expect(host.querySelector('[role="alert"].boss-warning')?.textContent).toContain('Ironclad');
 
-    const boss = { name: 'Ironclad', health: 0.5, marks: [0.66, 0.33], entering: false };
+    const boss = { name: 'Ironclad', health: 0.5, marks: [0.66, 0.33], entering: false, staggered: false };
     await report({ boss });
     expect(host.querySelector('.boss-warning')).toBeNull();
     expect(host.querySelector('h1')?.textContent).toBe('Ironclad');
@@ -217,6 +237,19 @@ describe('Quick battle', () => {
     await report({ wave: 6 });
     expect(bar()?.hidden).toBe(true);
     expect(host.querySelector('h1')?.textContent).toBe('Wave 6');
+  });
+
+  it('celebrates a victory, and darkens the edges only while a boss arrives or falls', async () => {
+    await openAt('#/play');
+    const bars = (): boolean | undefined => host.querySelector('.hud__cinema')?.classList.contains('is-on');
+    await act(async () => link().report({ ...NOW, cinema: true }));
+    expect([bars(), host.querySelector('.victory')]).toEqual([true, null]);
+    const victory = { name: 'Obsidian', points: 10_000 };
+    await act(async () => link().report({ ...NOW, victory }));
+    expect(bars()).toBe(false);
+    expect(host.querySelector('[role="status"].victory')?.textContent).toBe('VictoryObsidian destroyed +10,000');
+    await act(async () => link().report(NOW));
+    expect(host.querySelector('.victory')).toBeNull();
   });
 
   it('shows weapon levels, power-ups that are active, and what was collected', async () => {
@@ -349,9 +382,20 @@ describe('Quick battle', () => {
     await pressCode('ArrowDown');
     await pressCode('ArrowDown');
     const sound = document.activeElement;
-    expect(sound?.getAttribute('aria-checked')).toBe('false');
-    await click(sound as HTMLElement);
     expect(sound?.getAttribute('aria-checked')).toBe('true');
+    await pressCode('ArrowDown');
+    expect(document.activeElement).toBe(find('input', 'Master volume'));
+    await pressCode('ArrowDown');
+    await slide('Music', 0);
+    expect(find('input', 'Music').getAttribute('aria-valuetext')).toBe('0%');
+    await pressCode('ArrowUp');
+    await pressCode('ArrowUp');
+    // Without sound the sliders do nothing, so the keyboard skips them.
+    await click(sound as HTMLElement);
+    expect(sound?.getAttribute('aria-checked')).toBe('false');
+    await pressCode('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('Main menu');
+    await pressCode('ArrowUp');
     await pressCode('ArrowUp');
     await pressCode('ArrowUp');
     await pressCode('KeyW');

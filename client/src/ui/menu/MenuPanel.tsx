@@ -7,11 +7,13 @@ import { BackIcon } from '../icons/icons';
 
 interface MenuPanelProps {
   title: string;
+  /** Uses more of a wide window. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** Takes the place of the menu list while one entry is open. */
-export function MenuPanel({ title, children }: MenuPanelProps) {
+export function MenuPanel({ title, wide = false, children }: MenuPanelProps) {
   const { sounds } = usePreferences();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -20,7 +22,7 @@ export function MenuPanel({ title, children }: MenuPanelProps) {
 
   return (
     <m.section
-      className="panel"
+      className={wide ? 'panel panel--wide' : 'panel'}
       aria-labelledby="panel-title"
       initial={{ opacity: 0, x: 60 }}
       animate={{ opacity: 1, x: 0, transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } }}

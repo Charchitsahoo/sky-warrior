@@ -3,6 +3,8 @@ import { links } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
 import type { GraphicsQuality, MotionPreference } from '../../settings/settings';
 import { useFullscreen } from '../components/useFullscreen';
+import type { VolumeKind } from '../components/VolumeSlider';
+import { percent, VOLUME_NAMES, VolumeSlider } from '../components/VolumeSlider';
 import { MenuPanel } from './MenuPanel';
 
 const GRAPHICS: readonly { value: GraphicsQuality; label: string }[] = [
@@ -16,14 +18,17 @@ const MOTION: readonly { value: MotionPreference; label: string }[] = [
   { value: 'reduced', label: 'Reduced' },
 ];
 
+const VOLUMES: readonly VolumeKind[] = ['volume', 'music', 'effects'];
+
 export function SettingsPanel() {
   const { settings, update, sounds } = usePreferences();
   const fullscreen = useFullscreen();
 
   return (
-    <MenuPanel title="Settings">
-      <div className="settings">
-        <Row label="Sound" note="Wind, engines and menu sounds">
+    <MenuPanel title="Settings" wide>
+      <div className="settings-groups">
+      <Group title="Sound">
+        <Row label="Sound" note="M turns it on or off at any time">
           <button
             type="button"
             role="switch"
@@ -35,20 +40,13 @@ export function SettingsPanel() {
             {settings.sound ? 'On' : 'Off'}
           </button>
         </Row>
-        <Row label="Volume" note={`${Math.round(settings.volume * 100)}%`}>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            aria-label="Volume"
-            value={Math.round(settings.volume * 100)}
-            style={{ '--fill': `${settings.volume * 100}%` }}
-            disabled={!settings.sound}
-            onChange={(event) => update({ volume: Number(event.target.value) / 100 })}
-            onPointerUp={() => sounds.select()}
-          />
-        </Row>
+        {VOLUMES.map((kind) => (
+          <Row key={kind} label={VOLUME_NAMES[kind]} note={percent(settings, kind)}>
+            <VolumeSlider kind={kind} />
+          </Row>
+        ))}
+      </Group>
+      <Group title="Display">
         <Row label="Graphics" note="Performance draws fewer details">
           <Choice
             name="graphics"
@@ -86,9 +84,19 @@ export function SettingsPanel() {
             Open test
           </a>
         </Row>
+      </Group>
       </div>
       <p className="settings__lifetime">Changes last until you reload the page.</p>
     </MenuPanel>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="settings" aria-label={title}>
+      <h3>{title}</h3>
+      {children}
+    </section>
   );
 }
 

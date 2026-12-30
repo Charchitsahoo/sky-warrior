@@ -7,11 +7,13 @@ import { BossWarning } from './BossWarning';
 import { BuffList } from './BuffList';
 import type { InstrumentHandle } from './instrument';
 import { PickupNote } from './PickupNote';
+import { usePreferences } from '../../settings/PreferencesContext';
 import { IconButton } from '../components/IconButton';
-import { PauseIcon } from '../icons/icons';
+import { PauseIcon, SoundIcon } from '../icons/icons';
 import { ControlKeys } from './ControlKeys';
 import type { TapeHandle } from './Tape';
 import { Tape } from './Tape';
+import { VictoryBanner } from './VictoryBanner';
 import { WeaponPanel } from './WeaponPanel';
 import './Hud.css';
 
@@ -30,6 +32,7 @@ interface HudProps {
  * into the page instead of going through React.
  */
 export function Hud({ link, inert, onPause }: HudProps) {
+  const { settings, update } = usePreferences();
   const speed = useRef<TapeHandle>(null);
   const altitude = useRef<TapeHandle>(null);
   const hull = useRef<HTMLDivElement>(null);
@@ -43,39 +46,49 @@ export function Hud({ link, inert, onPause }: HudProps) {
   const pickup = useRef<InstrumentHandle>(null);
   const bossBar = useRef<InstrumentHandle>(null);
   const warning = useRef<InstrumentHandle>(null);
+  const victory = useRef<InstrumentHandle>(null);
+  const cinema = useRef<HTMLDivElement>(null);
   const mission = useRef<HTMLDivElement>(null);
   const hurt = useRef<HTMLDivElement>(null);
 
-  useEffect(
-    () =>
-      link.onTelemetry((now) => {
-        speed.current?.show(now.speedKmh);
-        altitude.current?.show(now.altitudeFeet);
-        for (const part of [weapons, abilities, buffs, pickup, bossBar, warning]) part.current?.show(now);
-        hull.current?.style.setProperty('--level', String(now.hull));
-        hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
-        hurt.current?.style.setProperty('opacity', now.hurt.toFixed(2));
-        write(hullText.current, `${Math.round(now.hull * 100)}%`);
-        write(score.current, String(now.score).padStart(6, '0'));
-        write(kills.current, String(now.kills));
-        write(wave.current, now.boss?.name ?? (now.wave > 0 ? `Wave ${now.wave}` : BATTLE_NAME));
-        mission.current?.classList.toggle('has-boss', now.boss !== null);
-      }),
-    [link],
-  );
+  useEffect(() => {
+    let points = 0;
+    return link.onTelemetry((now) => {
+      speed.current?.show(now.speedKmh);
+      altitude.current?.show(now.altitudeFeet);
+      const parts = [weapons, abilities, buffs, pickup, bossBar, warning, victory];
+      for (const part of parts) part.current?.show(now);
+      hull.current?.style.setProperty('--level', now.hull.toFixed(3));
+      hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
+      hurt.current?.style.setProperty('opacity', now.hurt.toFixed(2));
+      cinema.current?.classList.toggle('is-on', now.cinema);
+      write(hullText.current, `${Math.round(now.hull * 100)}%`);
+      write(score.current, String(now.score).padStart(6, '0'));
+      write(kills.current, String(now.kills));
+      write(wave.current, now.boss?.name ?? (now.wave > 0 ? `Wave ${now.wave}` : BATTLE_NAME));
+      mission.current?.classList.toggle('has-boss', now.boss !== null);
+      if (now.score > points && !link.reducedMotion) pop(score.current);
+      points = now.score;
+    });
+  }, [link]);
 
   return (
     <div className="hud" inert={inert}>
+      <div ref={cinema} className="hud__cinema" aria-hidden="true" />
       <div ref={hurt} className="hud__hurt" aria-hidden="true" />
       <div className="hud__status">
         <div ref={hull} className="hud__hull">
           <span>Hull</span>
-          <div className="hud__bar" />
+          <div className="hud__bar">
+            <i className="hud__lost" />
+            <i className="hud__level" />
+          </div>
           <span ref={hullText}>100%</span>
         </div>
         <BuffList ref={buffs} />
       </div>
       <BossWarning ref={warning} />
+      <VictoryBanner ref={victory} />
       <div ref={mission} className="hud__mission">
         <h1 ref={wave}>{BATTLE_NAME}</h1>
         <BossBar ref={bossBar} />
@@ -89,6 +102,14 @@ export function Hud({ link, inert, onPause }: HudProps) {
         <span ref={score} className="hud__digits">
           000000
         </span>
+        <div className="hud__sound">
+          <IconButton
+            label={settings.sound ? 'Turn sound off (M)' : 'Turn sound on (M)'}
+            onClick={() => update({ sound: !settings.sound })}
+          >
+            <SoundIcon on={settings.sound} />
+          </IconButton>
+        </div>
         <IconButton label="Pause" onClick={onPause}>
           <PauseIcon />
         </IconButton>
@@ -119,4 +140,14 @@ export function Hud({ link, inert, onPause }: HudProps) {
 /** Leaves the page alone when nothing changed. */
 function write(element: HTMLElement | null, value: string): void {
   if (element && element.textContent !== value) element.textContent = value;
+}
+
+/** The score jumps a little when it grows. */
+function pop(element: HTMLElement | null): void {
+  // One jump has to end before the next. The list is empty in browsers without animations.
+  if (!element?.animate || element.getAnimations().length > 0) return;
+  element.animate(
+    [{ transform: 'none' }, { transform: 'scale(1.13)', color: '#ffb574', offset: 0.25 }, { transform: 'none' }],
+    { duration: 280, easing: 'ease-out' },
+  );
 }

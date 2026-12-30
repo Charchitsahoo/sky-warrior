@@ -3,8 +3,9 @@
 A 2D side-scrolling air combat game for the browser, built with React, TypeScript
 and Phaser 3.
 
-**Status:** Phase 6 of 13 (enemy aircraft and boss battles). Press **Play now** to fight
-waves of enemy aircraft, with a boss after every fifth wave. See the [roadmap](docs/ROADMAP.md).
+**Status:** Phase 9 of 13 (advanced graphics, sound and cinematic bosses). Phases 7 and 8 are
+skipped for now. Press **Play now** to fight waves of enemy aircraft, with a boss after every
+fifth wave. See the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -44,6 +45,8 @@ Run these in the project's main folder.
 | F | Shield (also 3) | - |
 | Esc | Pause and resume (also P) | Go back |
 | Enter | - | Open or choose |
+| M | Sound on or off | Sound on or off |
+| Left and right | - | Move a volume slider in the pause menu |
 
 The three abilities also have buttons on the screen that you can click or tap. The gun
 overheats if you hold it for too long. Flying into an enemy damages you both.
@@ -116,6 +119,28 @@ A repair or an upgrade that you do not need gives 150 points instead.
 You start with two uses of each. After every three waves you get one use of each back (three
 at most) and up to three missiles. The game does not let you waste an ability: a strike or an
 EMP blast needs an enemy on the screen. An enemy outside the blast is not affected, though.
+
+## Sound
+
+The game has a soundtrack for the menu, the battle and the bosses, and sounds for every weapon,
+hit, explosion, power-up and warning. All of it is original and calculated in the browser, so
+there are no audio files to download or license.
+
+- Browsers allow sound only after your first click or key press. Until then the game is silent.
+- The settings and the pause menu have sliders for the master volume, music and effects.
+- `M` or the speaker button turns everything off and on.
+- The sound stops while the window is hidden, and the music gets quiet while you pause.
+
+## Sky and weather
+
+One day in the game takes about four minutes: day, golden light, sunset, a night with moon and
+stars, and dawn. Clouds build up into rain and thunderstorms and clear again. Ironclad brings a
+storm with it, Obsidian a violet night with dry lightning. None of this changes the rules.
+
+**Reduced motion** (in the settings, or taken from your device) turns off lightning flashes,
+screen shake, the brightest explosion flashes and most interface animations. **Graphics:
+Performance** draws fewer particles and pixels. If your computer cannot keep up, the game
+reduces them by itself.
 
 Nothing is saved: settings return to their defaults when you reload the page. This
 project has [no database](docs/ARCHITECTURE.md#no-database-ever) by design.

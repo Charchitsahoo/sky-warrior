@@ -60,11 +60,23 @@ The enemy models are in `tools/art-studio/src/enemies.js`, the bosses in `bosses
 `explosion.js`. The power-ups are in `powerups.js`; each kind has its own outline, so nobody
 has to tell them apart by colour. Every combat picture holds several frames; `sheets.json` describes them.
 
-## Sources to look at for audio (Phase 9)
+## How sound and music are made
 
-- [Kenney](https://kenney.nl/assets) for interface and effect sounds
-- [Freesound](https://freesound.org), filtered to CC0
-- [OpenGameArt](https://opengameart.org), checking the licence of each file
+There are no audio files. Like the pictures, all sounds are original. They are calculated from
+waves and noise when the game starts, so they need no licence and almost no download.
+
+| File in `client/src/audio` | Contains |
+| --- | --- |
+| `synth.ts` | Tones, noise, filters and envelopes |
+| `effects.ts` | 30 sound effects and 4 loops, each with its loudness |
+| `instruments.ts` | 10 instruments: drums, bass, strings, lead, brass |
+| `songs.ts` | The notes: menu, battle, boss, victory, defeat |
+
+To change a sound, edit its recipe and reload the page. The tests calculate every sound and check
+that it is not silent, broken or too long.
+
+Rain, lightning, moon, sparks, embers and shockwaves are painted in code as well, see
+`game/effects/WeatherDisplay.ts`, `game/backdrop/moon.ts` and `game/effects/combatTextures.ts`.
 
 ## Size limits
 
@@ -76,8 +88,7 @@ has to tell them apart by colour. Every combat picture holds several frames; `sh
 | One boss with all bank angles | 150 KB |
 | All power-ups | 120 KB |
 | The fireball | 230 KB |
-| One sound effect | 60 KB |
-| One music track | 1.5 MB, loaded only when needed |
+| All sounds and music | 10 KB of code, 8 MB in memory |
 
 ## Credits
 
@@ -88,6 +99,6 @@ has to tell them apart by colour. Every combat picture holds several frames; `sh
 | `client/public/assets/menu/*` | Made for Sky Warriors | Project | Original, from `tools/art-studio` |
 | `client/public/assets/combat/*` | Made for Sky Warriors | Project | Original, from `tools/art-studio` |
 | Icons in `client/src/ui/icons` | Made for Sky Warriors | Project | Original |
-| Menu sounds in `client/src/audio` | Made for Sky Warriors | Project | Original, generated in code |
+| All sounds and music in `client/src/audio` | Made for Sky Warriors | Project | Original, generated in code |
 | B612 (font) | The B612 Project Authors | SIL Open Font License 1.1 | [Fontsource](https://fontsource.org/fonts/b612) |
 | Saira Extra Condensed (font) | The Saira Project Authors | SIL Open Font License 1.1 | [Fontsource](https://fontsource.org/fonts/saira-extra-condensed) |

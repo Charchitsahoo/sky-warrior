@@ -19,7 +19,7 @@ interface FrontEndProps {
 
 /** Landing page and main menu, sharing one live background. */
 export function FrontEnd({ route }: FrontEndProps) {
-  const { settings, reducedMotion } = usePreferences();
+  const { settings, reducedMotion, sounds } = usePreferences();
   const [controls] = useState(() => new BackdropControls());
   const [profile] = useState<GameProfile>(() => ({ kind: 'backdrop', controls }));
   const [status, setStatus] = useState<GameStatus>({ phase: 'loading', progress: null });
@@ -28,6 +28,8 @@ export function FrontEnd({ route }: FrontEndProps) {
   useEffect(() => {
     controls.setPreferences(settings.graphics, reducedMotion);
   }, [controls, settings.graphics, reducedMotion]);
+
+  useEffect(() => sounds.music('menu'), [sounds]);
 
   useEffect(() => {
     // The menu picks its own view. Setting a first one here lets the aircraft leave

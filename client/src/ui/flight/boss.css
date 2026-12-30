@@ -46,6 +46,47 @@
   box-shadow: 0 0 0 1px rgb(var(--color-ink-rgb) / 70%);
 }
 
+/* Bright light runs along the bar. */
+.boss-bar::after {
+  position: absolute;
+  inset: 0;
+  animation: boss-bar-shine 3.2s linear infinite;
+  background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 38%) 50%, transparent 60%);
+  content: '';
+}
+
+@keyframes boss-bar-shine {
+  0%,
+  45% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* A part of the armour is gone: the bar jolts and glows. */
+.boss-bar[data-state='broken'] {
+  animation: boss-bar-broken 480ms ease-out;
+}
+
+@keyframes boss-bar-broken {
+  0% {
+    box-shadow: 0 0 2rem 0.5rem rgb(255 227 184 / 90%);
+    filter: brightness(2.4);
+    transform: translateX(-0.5rem);
+  }
+
+  30% {
+    transform: translateX(0.5rem);
+  }
+
+  60% {
+    transform: translateX(-0.25rem);
+  }
+}
+
 /* Fills up while the boss flies in. */
 .boss-bar[data-state='entering'] :is(.boss-bar__level, .boss-bar__lost) {
   animation: boss-bar-fill 1.7s var(--ease-out) backwards;
@@ -128,6 +169,78 @@
   }
 }
 
+.victory {
+  position: absolute;
+  top: 26%;
+  right: 0;
+  left: 0;
+  display: grid;
+  padding: 1rem;
+  /* The same length as VICTORY_TIME in FlightScene.ts. */
+  animation: victory 4.2s linear both;
+  background: linear-gradient(90deg, transparent, rgb(var(--color-ink-rgb) / 74%) 28% 72%, transparent);
+  justify-items: center;
+  text-align: center;
+}
+
+.victory::before {
+  position: absolute;
+  inset: 0;
+  animation: victory-shine 1.5s 250ms ease-in-out both;
+  background: linear-gradient(100deg, transparent 42%, rgb(255 214 150 / 48%) 50%, transparent 58%);
+  content: '';
+}
+
+.victory strong {
+  animation: victory-word 900ms var(--ease-out) both;
+  color: var(--color-dawn-bright);
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 11vw, 9rem);
+  font-weight: 800;
+  line-height: 0.95;
+  text-shadow: 0 0 2.5rem rgb(255 155 74 / 55%);
+  text-transform: uppercase;
+}
+
+.victory p {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+}
+
+.victory b {
+  margin-left: 0.5rem;
+  color: var(--color-dawn-bright);
+}
+
+@keyframes victory {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  6%,
+  88% {
+    opacity: 1;
+  }
+}
+
+@keyframes victory-word {
+  from {
+    letter-spacing: 0.35em;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes victory-shine {
+  from {
+    transform: translateX(-60%);
+  }
+
+  to {
+    transform: translateX(60%);
+  }
+}
+
 /* Leaves room for the panels on both sides. */
 @media (max-width: 64rem) {
   .boss-bar {
@@ -154,6 +267,11 @@
   }
 }
 
+:root[data-motion='reduced'] .victory,
+:root[data-motion='reduced'] .victory strong,
+:root[data-motion='reduced'] .victory::before,
+:root[data-motion='reduced'] .boss-bar,
+:root[data-motion='reduced'] .boss-bar::after,
 :root[data-motion='reduced'] .boss-warning,
 :root[data-motion='reduced'] .boss-warning::before,
 :root[data-motion='reduced'] .boss-warning::after,

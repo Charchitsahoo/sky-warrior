@@ -1,11 +1,12 @@
 import * as Phaser from 'phaser';
-import { EffectTexture } from '../backdrop/effectTextures';
+import { EffectTexture, flameFrame } from '../backdrop/effectTextures';
 import { SheetKey } from '../config/assets';
 import type { AttackName, BossKind } from '../config/bosses';
 import { BOSSES, LANCE } from '../config/bosses';
 import type { BossModel, DangerLine } from '../entities/BossModel';
 import type { Combat } from '../systems/Combat';
 import type { CombatEffects } from './CombatEffects';
+import type { Explosions } from './Explosions';
 import { CombatDepth } from './CombatEffects';
 import { CombatTexture } from './combatTextures';
 import type { Sheet } from './sheets';
@@ -44,6 +45,7 @@ const LOOKS: Readonly<Record<BossKind, Look>> = {
   },
 };
 
+const PINK = 0xff3d9a;
 const FLASH = 0.06;
 /** Seconds from the last hit to the final explosion. */
 const FALL_TIME = 2.7;
@@ -58,6 +60,13 @@ interface Moment {
   height: number;
 }
 
+export interface BossActions {
+  /** From 0 to 1. */
+  shake: (strength: number) => void;
+  /** The final explosion. */
+  bossGone: (kind: BossKind, tier: number) => void;
+}
+
 /** Draws a boss: its approach, attacks, damage, and its end. There is never more than one. */
 export class BossDisplay {
   private readonly body: Phaser.GameObjects.Image;
@@ -69,33 +78,43 @@ export class BossDisplay {
   private readonly beam: Phaser.GameObjects.Image;
   private readonly source: Phaser.GameObjects.Image;
   private readonly arcs: Phaser.GameObjects.Image;
-  private readonly gloom: Phaser.GameObjects.Rectangle;
+  private readonly glow: Phaser.GameObjects.Image;
+  private readonly contrails: Phaser.GameObjects.Image[];
   private readonly sheets: Readonly<Record<BossKind, Sheet>>;
   private readonly effects: CombatEffects;
-  private readonly shake: (strength: number) => void;
+  private readonly explosions: Explosions;
+  private readonly actions: BossActions;
   private model: BossModel | null = null;
   private flashTime = 0;
   private burnTime = 0;
   private falling = 0;
   private rotation = 0;
   private arrived = false;
+  private gatherTime = 0;
+  private wasBurning = false;
+  private wasDashing = false;
 
-  constructor(scene: Phaser.Scene, effects: CombatEffects, shake: (strength: number) => void) {
+  constructor(
+    scene: Phaser.Scene,
+    effects: CombatEffects,
+    explosions: Explosions,
+    actions: BossActions,
+  ) {
     this.effects = effects;
-    this.shake = shake;
+    this.explosions = explosions;
+    this.actions = actions;
     this.sheets = {
       ironclad: openSheet(scene, SheetKey.Ironclad),
       obsidian: openSheet(scene, SheetKey.Obsidian),
     };
     const add = (texture: string, depth: number): Phaser.GameObjects.Image =>
       scene.add.image(0, 0, texture).setDepth(depth).setVisible(false);
-    this.gloom = scene.add
-      .rectangle(0, 0, 16, 16, 0x07122a)
-      .setOrigin(0)
-      .setDepth(CombatDepth.Gloom)
-      .setVisible(false);
     this.line = add(CombatTexture.DangerLine, CombatDepth.DangerLine).setOrigin(1, 0.5);
     this.flame = add(EffectTexture.Flame, CombatDepth.Boss - 0.1).setOrigin(0.985, 0.5).setTint(0xff7fbe);
+    this.contrails = [0, 1].map(() => add(EffectTexture.Streak, CombatDepth.Boss - 0.2).setOrigin(1, 0.5));
+    this.glow = add(EffectTexture.Glow, CombatDepth.Boss + 0.05)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xff5aa8);
     this.body = add(SheetKey.Ironclad, CombatDepth.Boss);
     this.flash = add(SheetKey.Ironclad, CombatDepth.Boss + 0.1).setBlendMode(Phaser.BlendModes.ADD);
     this.arcs = add(CombatTexture.Arc, CombatDepth.Boss + 0.2);
@@ -114,6 +133,11 @@ export class BossDisplay {
     this.body.setDepth(CombatDepth.Boss).setVisible(true);
   }
 
+  /** The kind of boss that is falling right now. */
+  get dying(): BossKind | null {
+    return this.model && this.falling > 0 ? this.model.kind : null;
+  }
+
   hurt(): void {
     this.flashTime = FLASH;
   }
@@ -122,25 +146,24 @@ export class BossDisplay {
   stagger(): void {
     if (!this.model) return;
     const { box, vx, vy } = this.model;
-    for (const share of [-0.32, 0, 0.3]) {
-      this.effects.fireball(box.x + box.width * share, box.y + (Math.random() - 0.5) * box.height, 190, 0.9, -60, 0);
+    this.explosions.at('stagger', box.x, box.y, vx, vy);
+    for (const share of [-0.34, 0.32]) {
+      this.explosions.at('rocket', box.x + box.width * share, box.y + (Math.random() - 0.5) * box.height);
     }
-    this.effects.breakUp(box.x, box.y, 260, vx, vy);
-    this.effects.ring(box.x, box.y, 640, 0.6, 0xffd9ec);
-    this.shake(0.85);
   }
 
   /** The last hit: it falls burning, and explodes a little later. */
   shootDown(): void {
     if (!this.model) return;
     this.falling = FALL_TIME;
-    this.effects.ring(this.model.box.x, this.model.box.y, 760, 0.7, 0xffffff);
-    this.shake(0.9);
-    for (const part of [this.line, this.beam, this.source, this.arcs, this.flame, ...this.charges]) part.setVisible(false);
+    const { x, y } = this.model.box;
+    this.explosions.at('stagger', x, y, this.model.vx, this.model.vy);
+    this.effects.wave(x, y, 980, 0.8);
+    const { line, beam, source, arcs, flame, glow, contrails, charges } = this;
+    for (const part of [line, beam, source, arcs, flame, glow, ...contrails, ...charges]) part.setVisible(false);
   }
 
   update(combat: Combat, seconds: number, moment: Moment): void {
-    this.drawGloom(combat, seconds, moment);
     const { model } = this;
     if (!model) {
       this.passBy(combat, moment);
@@ -151,25 +174,19 @@ export class BossDisplay {
       return;
     }
     this.drawBody(model, seconds, moment);
-    this.drawCharge(model, moment);
+    this.drawCharge(model, seconds, moment);
     this.drawDanger(model, model.danger, moment);
+    this.announceAttacks(model, moment);
     this.burn(model, seconds);
     if (!this.arrived && !model.entering) {
       // The air is pushed aside when it brakes.
       this.arrived = true;
+      this.effects.wave(model.box.x, model.box.y, 900, 0.7);
       this.effects.ring(model.box.x, model.box.y, 700, 0.55, 0xffffff);
-      this.shake(0.6);
+      this.actions.shake(0.75);
     } else if (model.entering && !moment.still) {
-      this.shake(seconds * 1.5);
+      this.actions.shake(seconds * 1.5);
     }
-  }
-
-  /** The light fades a little, so that the boss and its shots stand out. */
-  private drawGloom(combat: Combat, seconds: number, { width, height }: Moment): void {
-    const wanted = combat.warning || combat.boss || this.falling > 0 ? 0.5 : 0;
-    const before = this.gloom.visible ? this.gloom.alpha : 0;
-    const alpha = before + (wanted - before) * (1 - Math.exp(-seconds * 1.6));
-    this.gloom.setSize(width, height).setAlpha(alpha).setVisible(alpha > 0.005);
   }
 
   private passBy(combat: Combat, { width, height, still }: Moment): void {
@@ -225,16 +242,32 @@ export class BossDisplay {
 
     const { length, height: flameHeight } = LOOKS[model.kind].flame;
     const nozzle = sheet.anchors?.[frame]?.nozzle;
-    this.flame.setVisible(length > 0 && nozzle !== undefined && !model.disabled);
-    if (!nozzle) return;
+    const running = length > 0 && nozzle !== undefined && !model.disabled;
+    for (const part of [this.flame, this.glow, ...this.contrails]) part.setVisible(running);
+    if (!running) return;
     const power = model.dashing ? 2.4 : 0.75 + Phaser.Math.Clamp(-model.vx / 500, 0, 1);
+    const [atX, atY] = [x + (nozzle[0] - 0.5) * width, y + (nozzle[1] - 0.5) * height];
+    const light = width * (0.2 + 0.12 * power) * (0.94 + 0.06 * Math.sin(clock * 61));
+    this.glow.setPosition(atX, atY).setDisplaySize(light, light).setAlpha(0.85);
+    this.contrails.forEach((contrail, i) => {
+      contrail
+        .setPosition(atX + 20, atY + (i ? 1 : -1) * height * 0.13)
+        .setRotation(Math.PI + this.rotation)
+        .setDisplaySize(width * (0.5 + 0.5 * power), 9)
+        .setAlpha(0.35)
+        .setTint(0xffc4e2);
+    });
     this.flame
-      .setPosition(x + (nozzle[0] - 0.5) * width, y + (nozzle[1] - 0.5) * height)
+      .setFrame(flameFrame(clock))
+      .setPosition(atX, atY)
       .setRotation(Math.PI + this.rotation)
       .setDisplaySize(length * power * (0.94 + 0.06 * Math.sin(clock * 53)), flameHeight * (model.dashing ? 1.4 : 1));
   }
 
-  private drawCharge(model: BossModel, { clock, still }: Moment): void {
+  private drawCharge(model: BossModel, seconds: number, { clock, still }: Moment): void {
+    this.gatherTime -= seconds;
+    const gather = this.gatherTime <= 0 && !still;
+    if (gather) this.gatherTime = this.effects.rich ? 0.02 : 0.05;
     const guns = model.attack ? LOOKS[model.kind].charging[model.attack] : undefined;
     this.charges.forEach((image, i) => {
       const gun = guns?.[i];
@@ -245,7 +278,25 @@ export class BossDisplay {
       const { x, y } = model.gun(gun);
       const size = (20 + 86 * power) * (still ? 1 : 1 + 0.12 * Math.sin(clock * 48));
       image.setPosition(x, y).setDisplaySize(size, size).setRotation(clock * 4);
+      if (gather) this.effects.gather(x, y, 60 + 90 * power, PINK);
     });
+  }
+
+  /** The moment in which a beam or a dash begins has to be felt. */
+  private announceAttacks(model: BossModel, { still }: Moment): void {
+    const burning = model.danger?.burning ?? false;
+    if (burning && !this.wasBurning) {
+      const { x, y } = model.gun('nose');
+      if (!still) this.effects.light(x, y, 620, 0.22, 0xff7ab8);
+      this.effects.ring(x, y, 260, 0.35, 0xffc4e2);
+      this.actions.shake(0.6);
+    }
+    if (model.dashing && !this.wasDashing) {
+      this.effects.wave(model.x + model.stats.width * 0.3, model.y, 760, 0.6);
+      this.actions.shake(0.7);
+    }
+    this.wasBurning = burning;
+    this.wasDashing = model.dashing;
   }
 
   /** The line shows exactly the part of the sky that will be hit. */
@@ -260,7 +311,11 @@ export class BossDisplay {
       const size = LANCE.height * (still ? 1.9 : 1.9 + 0.22 * Math.sin(clock * 90));
       this.beam.setPosition(from, danger.y).setDisplaySize(from + 80, size);
       this.source.setPosition(from, danger.y).setDisplaySize(size * 1.9, size * 1.9).setRotation(clock * 9);
-      if (!still) this.shake(0.03);
+      // The air burns along the whole beam.
+      const along = Math.random() * from;
+      this.effects.glint(along, danger.y, LANCE.height * 0.6, 0xff8ac4);
+      this.effects.spray(from, danger.y, 1, 500, { direction: Math.PI, spread: 0.8, size: 4 });
+      if (!still) this.actions.shake(0.035);
       return;
     }
     const height = danger.attack === 'lance' ? LANCE.height : model.box.height;
@@ -275,6 +330,7 @@ export class BossDisplay {
     this.burnTime = this.effects.rich ? 0.06 : 0.12;
     for (const { below, x, y } of LOOKS[model.kind].burns) {
       if (model.health > below) return;
+      if (Math.random() < 0.08) this.effects.crackle(model.x + x + (Math.random() - 0.5) * 120, model.y + y);
       const at = [model.x + x + Math.random() * 14, model.y + y] as const;
       this.effects.puff(...at, 'dark', { from: 30, to: 120, life: 1, alpha: 0.72, vx: 170, vy: -55 });
       this.effects.flame(...at, 46 + Math.random() * 26, 130);
@@ -302,15 +358,19 @@ export class BossDisplay {
     if (Math.floor(before / every) !== Math.floor(this.falling / every)) {
       const x = model.x + (Math.random() - 0.5) * hitbox.width * 0.95;
       const y = model.y + (Math.random() - 0.5) * hitbox.height * 0.9;
-      this.effects.fireball(x, y, 120 + Math.random() * 130, 0.7, model.vx, model.vy * 0.5);
-      this.effects.impact(x, y);
-      this.shake(0.22);
+      this.explosions.at(Math.random() < 0.4 ? 'scout' : 'rocket', x, y, model.vx, model.vy);
+      this.effects.fireball(x, y, 130 + Math.random() * 120, 0.7, model.vx, model.vy * 0.5);
     }
     this.burn(model, seconds);
     if (this.falling > 0) return;
-    this.effects.annihilate(model.x, model.y, width, still);
-    this.shake(1);
+    this.explosions.at('boss', model.x, model.y, model.vx, 0, still);
+    // The hull breaks into three parts that explode on their own.
+    for (const share of [-0.32, 0.05, 0.34]) {
+      this.explosions.at('bomber', model.x + width * share, model.y, share * 700, -120, true);
+    }
+    this.effects.wave(model.x, model.y, 900, 0.5);
     this.model = null;
     this.body.setVisible(false);
+    this.actions.bossGone(model.kind, model.tier);
   }
 }

@@ -11,7 +11,17 @@
   line-height: 1;
   text-decoration: none;
   text-transform: uppercase;
+  transition: scale 200ms var(--ease-out);
   isolation: isolate;
+}
+
+.play:hover {
+  scale: 1.03;
+}
+
+.play:active {
+  scale: 0.97;
+  transition-duration: 60ms;
 }
 
 /* The angled plate is a separate layer, so it does not cut off the focus outline. */

@@ -1,3 +1,5 @@
+import type { BattleSounds } from '../audio/BattleSounds';
+import { SILENCE } from '../audio/BattleSounds';
 import type { BackdropQuality } from './backdrop/BackdropControls';
 import type { AbilityKind, BuffKind, WeaponLevel } from './config/powerups';
 import type { Pickup, Refusal } from './systems/Combat';
@@ -10,6 +12,8 @@ export interface BossStatus {
   /** Where the next, harder phases begin, as shares of the health. */
   marks: readonly number[];
   entering: boolean;
+  /** It has just lost a part of its armour. */
+  staggered: boolean;
 }
 
 /** What the instruments show. */
@@ -29,6 +33,10 @@ export interface Telemetry {
   boss: BossStatus | null;
   /** The boss that is announced now. */
   warning: { name: string; title: string } | null;
+  /** Set for a few seconds after a boss has exploded. */
+  victory: { name: string; points: number } | null;
+  /** True while a boss arrives or falls. */
+  cinema: boolean;
   level: WeaponLevel;
   gun: GunStatus;
   /** Temperature of the gun from 0 to 1. */
@@ -61,8 +69,11 @@ export interface FlightResult {
  * This file must not import Phaser.
  */
 export class FlightLink {
+  readonly sounds: BattleSounds;
   quality: BackdropQuality = 'high';
   reducedMotion = false;
+  /** Set by the scene when the computer cannot keep up. Fewer pixels are drawn then. */
+  overloaded = false;
 
   private isPaused = false;
   private flight = 1;
@@ -70,6 +81,10 @@ export class FlightLink {
   private requests: AbilityKind[] = [];
   private readonly stateListeners = new Set<() => void>();
   private readonly telemetryListeners = new Set<(telemetry: Telemetry) => void>();
+
+  constructor(sounds: BattleSounds = SILENCE) {
+    this.sounds = sounds;
+  }
 
   get paused(): boolean {
     return this.isPaused;
