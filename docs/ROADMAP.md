@@ -18,7 +18,7 @@ storage; see [Architecture](ARCHITECTURE.md#no-database-ever).
 | 10 | Multiplayer foundation | Not part of 1.0 |
 | 11 | Multiplayer battles | Not part of 1.0 |
 | 12 | Session records and room scoreboards, in memory | The best score of the session is part of 1.0 |
-| 13 | Touch controls, testing, performance and deployment | In progress |
+| 13 | Touch controls, testing, performance and deployment | Done, [online](https://sky-warrior.vercel.app) |
 
 Version 1.0 shows only what works. The menu has no entries for features that do not exist.
 

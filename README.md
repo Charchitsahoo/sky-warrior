@@ -3,6 +3,8 @@
 Arcade air combat in the browser. Fly a twin-engine fighter against waves of enemy aircraft
 and giant bosses, on a computer with the keyboard or on a phone with both thumbs.
 
+**[Play now at sky-warrior.vercel.app](https://sky-warrior.vercel.app)**
+
 ![A battle at sunset: the player fires at a formation of red fighters and a bomber](docs/images/battle.jpg)
 
 Built with React, TypeScript and Phaser 3. All artwork, sounds and music are original and made
@@ -49,7 +51,7 @@ In the menus, use the arrow keys, Enter and Esc, or click and tap.
 
 ## Run it on your computer
 
-You need [Node.js](https://nodejs.org) 22.13 or newer.
+You need [Node.js](https://nodejs.org) 24, or 22 from version 22.13.
 
 ```
 git clone https://github.com/Charchitsahoo/sky-warrior.git
@@ -144,8 +146,11 @@ at most) and up to three missiles.
 
 ## Deployment
 
-The game is a static website without a server. [vercel.json](vercel.json) holds everything
+The live version at [sky-warrior.vercel.app](https://sky-warrior.vercel.app) runs on the free plan of
+Vercel. The game is a static website without a server. [vercel.json](vercel.json) holds everything
 Vercel needs: the build command, long cache times for files that never change, and security headers.
+
+To publish your own copy:
 
 1. Import the repository at [vercel.com/new](https://vercel.com/new).
 2. Leave all settings as they are and press **Deploy**.

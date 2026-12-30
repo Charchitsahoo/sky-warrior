@@ -324,6 +324,10 @@ Version 1.0, production build in a new browser window on the reference machine a
 | Frames per second in the first 20 seconds of a flight | 56.7 | 59.1 |
 | Longest pause in that time | 417 ms | 117 ms |
 
+These times are without the internet. From the live site, a first visit on the same machine usually
+takes 3 to 6 seconds until the landing page is ready, because 2.2 MB have to be downloaded. The loading
+screen appears long before that, and a flight usually starts within 2 to 4 seconds.
+
 After six flights in a row, the page uses as much JavaScript memory as after the second one, just
 under 10 MB.
 
