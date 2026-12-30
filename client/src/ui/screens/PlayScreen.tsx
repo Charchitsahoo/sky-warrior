@@ -7,6 +7,7 @@ import { usePreferences } from '../../settings/PreferencesContext';
 import { Hud } from '../flight/Hud';
 import { PauseMenu } from '../flight/PauseMenu';
 import { ResultMenu } from '../flight/ResultMenu';
+import { useTouchMode } from '../flight/useTouchMode';
 import { ErrorScreen } from './ErrorScreen';
 import { LoadingScreen } from './LoadingScreen';
 import './screens.css';
@@ -21,6 +22,7 @@ export function PlayScreen() {
   const paused = useSyncExternalStore(link.onStateChange, () => link.paused);
   const result = useSyncExternalStore(link.onStateChange, () => link.result);
   const ready = status.phase === 'ready';
+  const touch = useTouchMode();
 
   useEffect(() => {
     link.setPreferences(settings.graphics, reducedMotion);
@@ -86,7 +88,14 @@ export function PlayScreen() {
         <ErrorScreen error={status.error} />
       ) : (
         <>
-          {ready && <Hud link={link} inert={paused || result !== null} onPause={() => setPaused(true)} />}
+          {ready && (
+            <Hud
+              link={link}
+              inert={paused || result !== null}
+              touch={touch}
+              onPause={() => setPaused(true)}
+            />
+          )}
           {ready && paused && <PauseMenu onResume={() => setPaused(false)} onRestart={restart} />}
           {ready && result && <ResultMenu result={result} onRestart={restart} />}
           <LoadingScreen

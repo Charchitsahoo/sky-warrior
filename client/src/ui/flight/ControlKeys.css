@@ -36,16 +36,21 @@
   }
 }
 
-.keys .keys__touch {
-  display: none;
+/* On a touch screen: two short sentences. */
+.keys--touch {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  text-wrap: balance;
 }
 
-@media (hover: none) and (pointer: coarse) {
-  .keys .keys__list {
-    display: none;
-  }
+.keys--touch .keys__list {
+  animation-delay: 9s;
+}
 
-  .keys .keys__touch {
-    display: block;
+@media (min-aspect-ratio: 1 / 1), (min-width: 40rem) {
+  .keys .keys__turn {
+    display: none;
   }
 }

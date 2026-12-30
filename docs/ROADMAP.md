@@ -1,7 +1,7 @@
 # Roadmap
 
-One phase at a time. The next phase starts only after approval. No phase may add a
-database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-database-ever).
+The project was built one phase at a time. No phase may add a database, accounts or cloud
+storage; see [Architecture](ARCHITECTURE.md#no-database-ever).
 
 | Phase | Content | Status |
 | --- | --- | --- |
@@ -12,13 +12,15 @@ database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-datab
 | 4 | Weapons and combat | Done |
 | 5 | Power-ups, weapon upgrades and special abilities | Done |
 | 6 | Enemy aircraft, formations, bosses and difficulty | Done |
-| 7 | Missions and progression | Skipped for now |
-| 8 | Hangar and customization | Skipped for now |
+| 7 | Missions and progression | Not part of 1.0 |
+| 8 | Hangar and customization | Not part of 1.0 |
 | 9 | Advanced graphics, audio, weather, cinematic bosses and polish | Done |
-| 10 | Multiplayer foundation | Not started |
-| 11 | Multiplayer battles | Not started |
-| 12 | Session records and room scoreboards, in memory | Not started |
-| 13 | Testing and deployment | Not started |
+| 10 | Multiplayer foundation | Not part of 1.0 |
+| 11 | Multiplayer battles | Not part of 1.0 |
+| 12 | Session records and room scoreboards, in memory | The best score of the session is part of 1.0 |
+| 13 | Touch controls, testing, performance and deployment | In progress |
+
+Version 1.0 shows only what works. The menu has no entries for features that do not exist.
 
 ## A phase is done when
 
@@ -27,14 +29,3 @@ database, accounts or cloud storage; see [Architecture](ARCHITECTURE.md#no-datab
 - Earlier phases still work.
 - Docs match the code.
 - Git commands and manual test steps were provided.
-
-## Risks
-
-| Risk | Phase | Plan |
-| --- | --- | --- |
-| Artwork looks flat | 2, 5, 8 | Pre-rendered 3D aircraft, lighting and particles; judge on screen early |
-| Too many effects for an ordinary laptop | 5 | Performance budget, plus a quality setting |
-| Multiplayer lag on a free server | 10, 11 | Small rooms, 20 Hz tick, client prediction, test early with fake lag |
-| Players leave while the server wakes up | 10 | Contact the server when the multiplayer screen opens and show progress |
-| Data disappears on reload or server restart | 7 to 12 | Accepted: the project has no database. Tell the player instead of hiding it |
-| Free-tier rules change | 10, 13 | Check the limits again before using each service |

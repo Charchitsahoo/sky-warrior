@@ -2,11 +2,12 @@ import { stagger } from 'motion/react';
 import type { Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { sessionBest } from '../../game/FlightLink';
 import type { MenuItemId } from '../../navigation/routes';
 import { links } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { MenuIcon } from '../icons/icons';
-import { MENU_ITEMS, UPCOMING } from './menuItems';
+import { MENU_ITEMS } from './menuItems';
 
 const list: Variants = {
   hidden: {},
@@ -30,6 +31,7 @@ interface MenuListProps {
 export function MenuList({ active, onActivate }: MenuListProps) {
   const { sounds } = usePreferences();
   const itemRefs = useRef(new Map<MenuItemId, HTMLAnchorElement>());
+  const best = sessionBest();
   const index = MENU_ITEMS.findIndex(({ id }) => id === active);
 
   const focusItem = (id: MenuItemId): void => {
@@ -98,7 +100,11 @@ export function MenuList({ active, onActivate }: MenuListProps) {
             >
               <MenuIcon id={id} />
               <span className="menu-list__label">{label}</span>
-              {id in UPCOMING && <span className="menu-list__tag">Coming soon</span>}
+              {id === 'flight' && best > 0 && (
+                <span className="menu-list__best">
+                  Best <strong>{best.toLocaleString('en-US')}</strong>
+                </span>
+              )}
             </a>
           </m.li>
         ))}

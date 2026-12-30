@@ -113,27 +113,6 @@
   transform: scale(0.92);
 }
 
-.pilot {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  min-height: 2.75rem;
-  margin-right: 0.5rem;
-  padding: 0 1rem 0 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  background: rgb(var(--color-ink-rgb) / 34%);
-  color: var(--color-paper);
-  font-size: 0.9375rem;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: border-color 180ms ease;
-}
-
-.pilot:hover {
-  border-color: var(--color-paper);
-}
-
 /* On phones the section links get their own row below the logo. */
 @media (max-width: 47rem) {
   .topbar__sections {
@@ -160,18 +139,5 @@
 
   .topbar__actions {
     gap: 0;
-  }
-
-  .pilot {
-    margin-right: 0;
-    padding: 0 0.625rem;
-  }
-
-  .pilot span {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
   }
 }

@@ -21,6 +21,12 @@ interface Placement {
   altitude: number;
 }
 
+/** On the help page an instructor flies along. */
+const WINGMAN: Record<'wide' | 'tall', Placement> = {
+  wide: { x: 0.66, y: 0.17, width: 0.21, tilt: -0.03, altitude: 0.1 },
+  tall: { x: 0.29, y: 0.1, width: 0.4, tilt: -0.03, altitude: 0.1 },
+};
+
 /** An entrance or exit: distance from the normal position in screen widths and heights. */
 interface Presence {
   x: number;
@@ -34,20 +40,14 @@ type MenuView = Exclude<BackdropView, 'landing'>;
 const WIDE: Record<BackdropView, Placement> = {
   landing: { x: 0.385, y: 0.605, width: 0.55, tilt: 0, altitude: 0 },
   flight: { x: 0.71, y: 0.46, width: 0.54, tilt: -0.07, altitude: 0.08 },
-  campaign: { x: 0.715, y: 0.46, width: 0.52, tilt: -0.04, altitude: 0.18 },
-  endless: { x: 0.72, y: 0.45, width: 0.5, tilt: -0.13, altitude: 0.42 },
-  hangar: { x: 0.7, y: 0.47, width: 0.57, tilt: 0, altitude: 0 },
-  multiplayer: { x: 0.74, y: 0.54, width: 0.46, tilt: -0.03, altitude: 0.1 },
+  help: { x: 0.815, y: 0.68, width: 0.38, tilt: -0.03, altitude: 0.1 },
   settings: { x: 0.76, y: 0.42, width: 0.4, tilt: -0.02, altitude: 0.3 },
 };
 
 const TALL: Record<BackdropView, Placement> = {
   landing: { x: 0.48, y: 0.53, width: 1.02, tilt: 0, altitude: 0 },
   flight: { x: 0.52, y: 0.24, width: 0.94, tilt: -0.07, altitude: 0.08 },
-  campaign: { x: 0.52, y: 0.24, width: 0.92, tilt: -0.04, altitude: 0.18 },
-  endless: { x: 0.52, y: 0.24, width: 0.88, tilt: -0.13, altitude: 0.42 },
-  hangar: { x: 0.52, y: 0.24, width: 0.98, tilt: 0, altitude: 0 },
-  multiplayer: { x: 0.56, y: 0.26, width: 0.8, tilt: -0.03, altitude: 0.1 },
+  help: { x: 0.56, y: 0.22, width: 0.76, tilt: -0.03, altitude: 0.1 },
   settings: { x: 0.6, y: 0.2, width: 0.7, tilt: -0.02, altitude: 0.3 },
 };
 
@@ -143,7 +143,7 @@ export class SkyScene extends Phaser.Scene {
     this.lean.y = Phaser.Math.Linear(this.lean.y, lean.y, settle);
 
     const boost = Math.max(this.landing.boost, this.menu.boost);
-    const cruise = still ? 0 : 1 + (this.view === 'endless' ? 0.9 : 0);
+    const cruise = still ? 0 : 1;
     this.flow = Phaser.Math.Linear(this.flow, cruise + boost * 9, 1 - Math.exp(-seconds * 5));
 
     const altitude = this.placement.altitude + this.lean.y * 0.025;
@@ -167,20 +167,20 @@ export class SkyScene extends Phaser.Scene {
     const place = this.view === 'landing' ? this.target(this.lastMenuView) : this.placement;
     this.menuJet?.update(this.pose(this.menu, place, clock, still, 0), clock, delta);
 
-    const wanted = this.view === 'multiplayer' ? 1 : 0;
+    const wanted = this.view === 'help' ? 1 : 0;
     this.wingmanPresence = Phaser.Math.Linear(
       this.wingmanPresence,
       wanted,
       1 - Math.exp((-delta / 1000) * 2.2),
     );
-    const partner = this.pose(this.menu, place, clock * 0.93 + 4, still, 0);
-    const distance = (1 - this.wingmanPresence) * this.scale.width * 0.7;
+    const { width, height } = this.scale;
+    const beside = isWide(width, height) ? WINGMAN.wide : WINGMAN.tall;
+    const partner = this.pose(this.menu, beside, clock * 0.93 + 4, still, 0);
+    const distance = (1 - this.wingmanPresence) * width * 0.7;
     this.wingman?.update(
       {
         ...partner,
-        x: partner.x - partner.width * 0.36 - distance,
-        y: partner.y - partner.width * 0.36,
-        width: partner.width * 0.52,
+        x: partner.x - distance,
         alpha: partner.alpha * Math.min(1, this.wingmanPresence * 3),
       },
       clock,
@@ -192,7 +192,6 @@ export class SkyScene extends Phaser.Scene {
   private pose(presence: Presence, place: Placement, clock: number, still: boolean, page: number) {
     const { width, height } = this.scale;
     const calm = still ? 0 : 1;
-    const inspect = this.view === 'hangar' ? 1.7 : 1;
     // Two slow waves that never line up feel like air instead of a loop.
     const drift = Math.sin(clock * 0.52) * 0.7 + Math.sin(clock * 0.31 + 1.7) * 0.5;
     const climb = Math.cos(clock * 0.52) * 0.7 + Math.cos(clock * 0.31 + 1.7) * 0.3;
@@ -203,7 +202,7 @@ export class SkyScene extends Phaser.Scene {
       y: (place.y + presence.y - page * 1.5) * height + (drift * 0.014 * calm + this.lean.y * 0.014) * height,
       width: size * (1 + page * 0.12),
       tilt: place.tilt + (climb * 0.016 + this.lean.y * 0.02) * calm - page * 0.12 - presence.boost * 0.05,
-      bank: (climb * 3.4 * inspect + this.lean.x * 2.2) * calm - page * 6 + presence.boost * 3,
+      bank: (climb * 3.4 + this.lean.x * 2.2) * calm - page * 6 + presence.boost * 3,
       throttle: Math.min(1, 0.5 + 0.06 * drift * calm + page * 0.6 + presence.boost * 0.5),
       alpha: presence.alpha,
       tint: this.mood.aircraft,

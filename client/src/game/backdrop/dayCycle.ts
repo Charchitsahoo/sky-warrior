@@ -1,9 +1,8 @@
 import type { Mood } from './moods';
-import { mixColor, mixMood, moodFor } from './moods';
+import { GOLDEN, mixColor, mixMood, moodFor, SUNSET as LOW_SUN } from './moods';
 
 const DAY = moodFor('flight', 0);
-const GOLDEN = moodFor('campaign', 0);
-const SUNSET: Mood = { ...moodFor('endless', 0), sunX: 0.72, sunY: 0.66, stars: 0.12 };
+const SUNSET: Mood = { ...LOW_SUN, sunX: 0.72, sunY: 0.66, stars: 0.12 };
 
 /** The sun has set. Its light is out, so the moon can take its place unseen. */
 const AFTERGLOW: Mood = {

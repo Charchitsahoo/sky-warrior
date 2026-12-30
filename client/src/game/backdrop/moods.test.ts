@@ -12,6 +12,6 @@ describe('moods', () => {
     const top = moodFor('landing', 0);
     const bottom = moodFor('landing', 1);
     expect(bottom.stars).toBeGreaterThan(top.stars);
-    expect(moodFor('hangar', 0)).toEqual(moodFor('hangar', 1));
+    expect(moodFor('help', 0)).toEqual(moodFor('help', 1));
   });
 });

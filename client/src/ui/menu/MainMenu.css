@@ -64,7 +64,7 @@
 /* List */
 
 .menu-list {
-  --row: clamp(3.25rem, 9.4vh, 5.5rem);
+  --row: clamp(3.25rem, 11vh, 6.25rem);
 
   width: min(35rem, 100%);
 }
@@ -112,16 +112,19 @@
   white-space: nowrap;
 }
 
-.menu-list__tag {
+.menu-list__best {
   margin-left: auto;
   color: var(--color-muted);
-  font-size: 0.875rem;
-  opacity: 0;
-  transform: translateX(-0.75rem);
-  transition:
-    opacity 200ms ease,
-    transform 420ms var(--ease-out);
+  font-size: 0.9375rem;
   white-space: nowrap;
+}
+
+.menu-list__best strong {
+  margin-left: 0.25rem;
+  color: var(--color-dawn-bright);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1;
 }
 
 .menu-list a.is-active {
@@ -135,12 +138,6 @@
 
 .menu-list a.is-active .menu-list__label {
   transform: translateX(0.5rem);
-}
-
-.menu-list a.is-active .menu-list__tag {
-  color: var(--color-dawn-bright);
-  opacity: 1;
-  transform: none;
 }
 
 .menu-list a:active .menu-list__label {
@@ -206,12 +203,6 @@
   outline: none;
 }
 
-.panel__intro {
-  margin: 1rem 0 0;
-  font-size: 1.1875rem;
-  line-height: 1.55;
-}
-
 .panel__back {
   display: inline-flex;
   align-items: center;
@@ -230,54 +221,6 @@
 
 .panel__back:hover .icon {
   transform: translateX(-5px);
-}
-
-.upcoming {
-  margin-top: 1.75rem;
-  padding: 1.5rem;
-  border: 1px solid var(--color-line);
-  border-radius: 6px;
-  background: rgb(var(--color-ink-rgb) / 62%);
-}
-
-.upcoming p {
-  margin: 0;
-  color: var(--color-muted);
-  line-height: 1.6;
-}
-
-.upcoming .upcoming__status {
-  margin-bottom: 0.5rem;
-  color: var(--color-dawn-bright);
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.upcoming ul {
-  display: grid;
-  margin: 1rem 0 0;
-  padding: 0;
-  gap: 0.625rem;
-  line-height: 1.5;
-  list-style: none;
-}
-
-.upcoming li {
-  position: relative;
-  padding-left: 1.5rem;
-}
-
-.upcoming li::before {
-  position: absolute;
-  top: 0.45em;
-  left: 0;
-  width: 0.75rem;
-  height: 0.625rem;
-  background: var(--color-sky-low);
-  clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
-  content: '';
 }
 
 /* Settings */
@@ -435,10 +378,6 @@
   .menu-list {
     width: 42vw;
   }
-
-  .menu-list__tag {
-    display: none;
-  }
 }
 
 @media (max-height: 30rem) {
@@ -493,9 +432,5 @@
 @media (max-width: 30rem) {
   .menu-list__label {
     font-size: calc(var(--row) * 0.56);
-  }
-
-  .menu-list__tag {
-    display: none;
   }
 }

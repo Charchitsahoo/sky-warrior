@@ -4,6 +4,7 @@ import { BackdropControls } from '../../game/backdrop/BackdropControls';
 import type { GameProfile } from '../../game/gameProfile';
 import type { GameStatus } from '../../game/mountGame';
 import { PhaserGame } from '../../game/PhaserGame';
+import { prefetchFlight } from '../../game/prefetchFlight';
 import type { FrontEndRoute } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { TopBar } from '../components/TopBar';
@@ -30,6 +31,9 @@ export function FrontEnd({ route }: FrontEndProps) {
   }, [controls, settings.graphics, reducedMotion]);
 
   useEffect(() => sounds.music('menu'), [sounds]);
+
+  const ready = status.phase === 'ready';
+  useEffect(() => (ready ? prefetchFlight() : undefined), [ready]);
 
   useEffect(() => {
     // The menu picks its own view. Setting a first one here lets the aircraft leave
@@ -59,7 +63,7 @@ export function FrontEnd({ route }: FrontEndProps) {
             <ErrorScreen error={status.error} />
           ) : (
             <>
-              {status.phase === 'ready' && (
+              {ready && (
                 <>
                   <AnimatePresence mode="wait">
                     {route.screen === 'landing' ? (
@@ -73,7 +77,7 @@ export function FrontEnd({ route }: FrontEndProps) {
               )}
               <LoadingScreen
                 progress={status.phase === 'loading' ? status.progress : 1}
-                done={status.phase === 'ready'}
+                done={ready}
               />
             </>
           )}

@@ -66,5 +66,25 @@ const powerUpIcons: Record<PowerUpKind, ReactNode> = {
   ),
 };
 
+/** The same outline as the small missiles in the weapon panel. */
+export const MissileIcon = () => (
+  <Icon>
+    <path
+      d="M16 3c2 2.3 2.8 4.3 2.8 7.2V21l3 4.5V31L16 28.5 10.2 31v-5.5l3-4.5V10.2C13.2 7.3 14 5.3 16 3z"
+      fill="currentColor"
+      stroke="none"
+    />
+  </Icon>
+);
+
+/** A gunsight. */
+export const TriggerIcon = () => (
+  <Icon>
+    <circle cx="16" cy="16" r="8.5" strokeWidth="2.4" />
+    <path d="M16 3v8M16 21v8M3 16h8M21 16h8" strokeWidth="2.4" />
+    <circle cx="16" cy="16" r="1.6" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
 export const AbilityIcon = ({ kind }: { kind: AbilityKind }) => abilityIcons[kind];
 export const PowerUpIcon = ({ kind }: { kind: PowerUpKind }) => powerUpIcons[kind];

@@ -2,6 +2,7 @@ import type { BattleSounds } from '../audio/BattleSounds';
 import { SILENCE } from '../audio/BattleSounds';
 import type { BackdropQuality } from './backdrop/BackdropControls';
 import type { AbilityKind, BuffKind, WeaponLevel } from './config/powerups';
+import { TouchPad } from './input/TouchPad';
 import type { Pickup, Refusal } from './systems/Combat';
 import type { GunStatus } from './systems/MachineGun';
 
@@ -60,7 +61,13 @@ export interface FlightResult {
   kills: number;
   wave: number;
   bosses: number;
+  /** The best score before this flight, since the page was opened. 0 if it is the first. */
+  best: number;
 }
+
+/** Only kept in memory, like everything else. */
+let bestScore = 0;
+export const sessionBest = (): number => bestScore;
 
 /**
  * The connection between one flight in Phaser and its interface in React.
@@ -70,6 +77,8 @@ export interface FlightResult {
  */
 export class FlightLink {
   readonly sounds: BattleSounds;
+  /** The controls on a touch screen write here, and the scene reads it. */
+  readonly touch = new TouchPad();
   quality: BackdropQuality = 'high';
   reducedMotion = false;
   /** Set by the scene when the computer cannot keep up. Fewer pixels are drawn then. */
@@ -120,6 +129,7 @@ export class FlightLink {
   setPaused(paused: boolean): void {
     if (paused === this.isPaused || this.ending) return;
     this.isPaused = paused;
+    this.touch.release();
     this.announce();
   }
 
@@ -128,13 +138,16 @@ export class FlightLink {
     this.isPaused = false;
     this.ending = null;
     this.requests = [];
+    this.touch.release();
     this.announce();
   }
 
   /** Called by the scene when the player was destroyed. */
-  finish(result: FlightResult): void {
+  finish(result: Omit<FlightResult, 'best'>): void {
     if (this.ending) return;
-    this.ending = result;
+    this.ending = { ...result, best: bestScore };
+    bestScore = Math.max(bestScore, result.score);
+    this.touch.release();
     this.announce();
   }
 

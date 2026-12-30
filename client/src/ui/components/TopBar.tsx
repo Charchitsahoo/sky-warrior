@@ -1,7 +1,7 @@
 import type { SectionId } from '../../navigation/routes';
 import { goTo, links } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
-import { FullscreenIcon, LogoMark, MenuIcon, PilotIcon, SoundIcon } from '../icons/icons';
+import { FullscreenIcon, LogoMark, MenuIcon, SoundIcon } from '../icons/icons';
 import { IconButton } from './IconButton';
 import { useFullscreen } from './useFullscreen';
 import './TopBar.css';
@@ -9,7 +9,7 @@ import './TopBar.css';
 const SECTIONS: readonly { id: SectionId; label: string }[] = [
   { id: 'about', label: 'About' },
   { id: 'features', label: 'Features' },
-  { id: 'modes', label: 'Game modes' },
+  { id: 'enemies', label: 'Enemies' },
 ];
 
 interface TopBarProps {
@@ -39,17 +39,6 @@ export function TopBar({ screen }: TopBarProps) {
       )}
 
       <div className="topbar__actions">
-        {screen === 'menu' && (
-          <a
-            className="pilot"
-            href={links.panel('profile')}
-            onPointerEnter={() => sounds.hover()}
-            onClick={() => sounds.select()}
-          >
-            <PilotIcon />
-            <span>Guest pilot</span>
-          </a>
-        )}
         <IconButton
           label={settings.sound ? 'Turn sound off' : 'Turn sound on'}
           onClick={() => update({ sound: !settings.sound })}

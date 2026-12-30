@@ -5,9 +5,9 @@ import type { BackdropControls } from '../../game/backdrop/BackdropControls';
 import type { MenuItemId, PanelId } from '../../navigation/routes';
 import { goTo, links } from '../../navigation/routes';
 import { usePreferences } from '../../settings/PreferencesContext';
+import { HelpPanel } from './HelpPanel';
 import { MenuList } from './MenuList';
 import { SettingsPanel } from './SettingsPanel';
-import { UpcomingPanel } from './UpcomingPanel';
 import './MainMenu.css';
 
 interface MainMenuProps {
@@ -17,10 +17,8 @@ interface MainMenuProps {
 
 export function MainMenu({ controls, panel }: MainMenuProps) {
   const { sounds } = usePreferences();
-  const [active, setActive] = useState<MenuItemId>(
-    panel && panel !== 'profile' ? panel : 'flight',
-  );
-  const shown = panel && panel !== 'profile' ? panel : active;
+  const [active, setActive] = useState<MenuItemId>(panel ?? 'flight');
+  const shown = panel ?? active;
 
   useEffect(() => controls.setView(shown), [controls, shown]);
 
@@ -48,8 +46,8 @@ export function MainMenu({ controls, panel }: MainMenuProps) {
       <div className="menu__stage">
         <AnimatePresence mode="wait">
           {panel === null && <MenuList key="list" active={active} onActivate={setActive} />}
+          {panel === 'help' && <HelpPanel key="help" />}
           {panel === 'settings' && <SettingsPanel key="settings" />}
-          {panel !== null && panel !== 'settings' && <UpcomingPanel key={panel} id={panel} />}
         </AnimatePresence>
       </div>
       <footer className="menu__footer">

@@ -23,6 +23,7 @@ import { FlightCamera } from '../systems/FlightCamera';
 import { FrameGuard } from '../systems/FrameGuard';
 import type { View } from '../viewport';
 import { viewFor } from '../viewport';
+import { warmUp } from '../warmUp';
 
 /** Speed of the scenery at cruising speed, and how much steering changes it. */
 const CRUISE_FLOW = 3.4;
@@ -50,6 +51,8 @@ export class FlightScene extends Phaser.Scene {
   private readonly link: FlightLink;
   /** Stays for all flights, because the computer stays the same as well. */
   private readonly guard = new FrameGuard();
+  /** True after the first flight. A restart needs no preparation. */
+  private warm = false;
 
   // Phaser reuses this object when a flight restarts, so `create` sets every field.
   private view!: View;
@@ -98,6 +101,7 @@ export class FlightScene extends Phaser.Scene {
     this.controls = new FlightControls([
       new KeyboardSource(() => !this.link.paused && !this.link.result),
       new ButtonSource(this.link),
+      this.link.touch,
     ]);
     this.flightCamera = new FlightCamera(this.cameras.main);
     this.sounds = new CombatSounds(this.link.sounds, () => this.view.width);
@@ -125,7 +129,9 @@ export class FlightScene extends Phaser.Scene {
 
     this.layout();
     this.cameras.main.fadeIn(450, 10, 26, 48);
-    this.bus.emit('ready');
+    if (this.warm) return;
+    this.warm = true;
+    warmUp(this, () => this.bus.emit('ready'));
   }
 
   override update(_time: number, delta: number): void {

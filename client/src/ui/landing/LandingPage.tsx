@@ -10,7 +10,7 @@ import { usePreferences } from '../../settings/PreferencesContext';
 import { PlayButton } from '../components/PlayButton';
 import { AircraftDiagram } from './AircraftDiagram';
 import { Altimeter, altitudeText } from './Altimeter';
-import { ModeBoard } from './ModeBoard';
+import { EnemyBoard } from './EnemyBoard';
 import './LandingPage.css';
 
 const page: Variants = {
@@ -110,11 +110,12 @@ export function LandingPage({ controls, section }: LandingPageProps) {
               <div>
                 <p>
                   Sky Warriors is a 2D side-scrolling shooter in the tradition of the great arcade
-                  cabinets. There is nothing to download or install.
+                  cabinets. There is nothing to install and no account to create. Play it with the
+                  keyboard, or with both thumbs on a phone.
                 </p>
                 <p>
-                  It is being built one stage at a time. In this version five kinds of
-                  enemy shoot back, and every fifth wave ends with a boss.
+                  While you fight, the sun sets, storms roll in and the waves get harder. Six
+                  power-ups, four weapon levels and three special abilities help you to hold out.
                 </p>
               </div>
             </div>
@@ -123,17 +124,17 @@ export function LandingPage({ controls, section }: LandingPageProps) {
           <Section
             id="features"
             title="Meet the Kestrel"
-            note="Your first aircraft, and how it fights."
+            note="Your aircraft, and how it fights."
           >
             <AircraftDiagram />
           </Section>
 
           <Section
-            id="modes"
-            title="Three ways to fly"
-            note="All three are in development. Quick battle is open today."
+            id="enemies"
+            title="Now arriving"
+            note="Five kinds of aircraft and two bosses. They get tougher with every wave."
           >
-            <ModeBoard />
+            <EnemyBoard />
             <div className="landing__finale landing__start">
               <PlayButton />
               <MenuLink />

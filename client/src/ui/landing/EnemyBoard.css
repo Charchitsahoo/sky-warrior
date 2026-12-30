@@ -22,7 +22,7 @@
 
 .board tbody th,
 .board td {
-  padding: 1.5rem 1.5rem 1.5rem 0;
+  padding: 1rem 1.5rem 1rem 0;
   font-weight: 400;
   vertical-align: middle;
 }
@@ -33,11 +33,18 @@
   gap: 1.5rem;
 }
 
-.board .icon {
-  width: 2.75rem;
-  height: 2.75rem;
-  color: var(--color-sky-low);
-  stroke-width: 1.4;
+.board__picture {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  width: 9.5rem;
+  filter: drop-shadow(0 0.5rem 0.75rem rgb(2 8 20 / 60%));
+}
+
+.board__picture img {
+  display: block;
+  max-width: none;
+  height: auto;
 }
 
 .board strong {
@@ -62,7 +69,7 @@
   white-space: nowrap;
 }
 
-.board__status {
+.board__points {
   color: var(--color-dawn-bright);
 }
 
@@ -92,19 +99,22 @@
   }
 
   .board tbody th {
-    align-items: flex-start;
     gap: 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .board__picture {
+    width: 6.5rem;
   }
 
   .board td {
     display: flex;
     gap: 1rem;
-    padding: 0.2rem 0 0.2rem 3.75rem;
+    padding: 0.2rem 0;
   }
 
   .board td::before {
-    width: 4rem;
+    width: 6rem;
     color: var(--color-muted);
     content: attr(data-label);
   }

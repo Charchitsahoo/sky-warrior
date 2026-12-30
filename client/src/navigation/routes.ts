@@ -1,18 +1,11 @@
-/** Panels that can be open inside the menu. `profile` is reached from the top bar. */
-export const PANEL_IDS = [
-  'campaign',
-  'endless',
-  'hangar',
-  'multiplayer',
-  'settings',
-  'profile',
-] as const;
+/** Panels that can be open inside the menu. */
+export const PANEL_IDS = ['help', 'settings'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 /** Entries of the main menu. `flight` starts the game, the others open their panel. */
-export type MenuItemId = 'flight' | Exclude<PanelId, 'profile'>;
+export type MenuItemId = 'flight' | PanelId;
 
-export const SECTION_IDS = ['about', 'features', 'modes'] as const;
+export const SECTION_IDS = ['about', 'features', 'enemies'] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 export type Route =

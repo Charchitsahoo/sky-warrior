@@ -1,39 +1,38 @@
 # Game Design
 
-The numbers here are starting values. They get tuned by playing, and once a phase
-is built its config files in `client/src/game/config` are the source of truth.
+The config files in `client/src/game/config` are the source of truth for all numbers.
 
 ## The game in one paragraph
 
 You fly a fighter from left to right through hostile skies. Enemies arrive in
 formations, each with a readable attack pattern. You dodge, shoot, save missiles
 for hard targets, collect power-ups, and use special abilities to survive the
-moments you would otherwise lose. A mission lasts 3 to 5 minutes and ends in a boss or an
-objective. Rewards buy aircraft and upgrades.
+moments you would otherwise lose. Every fifth wave is a boss. The battle has no end: it gets harder
+until you are shot down, and then only the score counts.
 
 ## Design rules
 
 1. **Readable first.** Enemy fire is always brighter than the background. Effects
    never hide a bullet that can hurt you.
 2. **Every death is explainable.** Attacks are telegraphed before they land.
-3. **Movement feels good before anything else is added.** Phase 3 is not finished
-   until flying around an empty sky is fun.
-4. **Upgrades widen choices.** They never make a mission impossible without them.
+3. **Movement feels good before anything else is added.** Flying around an empty sky is fun.
 
 ## Controls
 
-| Action | Keyboard | Mouse |
+| Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | WASD or arrow keys | Optional: aircraft follows the pointer |
-| Primary gun | Space (hold) | Left button (hold) |
-| Missile | Shift or E | Right button |
-| Missile strike | Q or 1 | Button on the screen |
-| EMP blast | R or 2 | Button on the screen |
-| Shield | F or 3 | Button on the screen |
+| Move | WASD or arrow keys | A stick that appears under the left thumb |
+| Primary gun | Space (hold) | Trigger (hold) |
+| Missile | Shift or E | Missile button |
+| Missile strike, EMP blast, shield | Q, R, F or 1, 2, 3 | Three small buttons |
 | Pause | Esc or P | Pause button |
 
 `E` launches a missile as well, because Windows offers its Sticky Keys after five presses
-of Shift. Mouse controls for flying and shooting are not built yet.
+of Shift. The mouse can press the buttons on the screen, but it does not steer.
+
+On a touch screen the thumbs cover the lower corners. Speed and altitude are hidden there, the
+missiles are counted on their button, and the ring around the trigger shows the heat of the gun. The
+stick follows the thumb, so the player never has to look at it.
 
 ## Flight model
 
@@ -111,18 +110,8 @@ in the end. The simulated players are simple. Real play may need other values.
 
 ## Aircraft
 
-All names and shapes are original. Only the Kestrel exists so far. Phase 5 gave it the three
-abilities above, so the hangar phase has to decide how the specials below fit in.
-
-| Aircraft | Style | Special | Unlock |
-| --- | --- | --- | --- |
-| Kestrel | Balanced | Afterburner dash (invulnerable) | Start |
-| Wasp | Fast, fragile | Decoy flares (clear homing shots) | Campaign mission 3 |
-| Bulwark | Slow, heavy | Overshield | Campaign mission 6 |
-| Tempest | Missile specialist | Missile swarm | Credits |
-| Eclipse | High skill | Time slow (single player only) | Finish the campaign |
-
-Each aircraft has four upgrade tracks (gun, missiles, hull, engine) with 5 levels.
+The player flies the Kestrel, an original twin-engine fighter. Its name, shape and markings belong to
+this project.
 
 ## Enemies
 
@@ -160,8 +149,7 @@ starts to use harder attacks.
 | Obsidian (prototype hunter) | 780 | Needles, spiral, rings, lance, dash, curtain | The lance: a beam with a warning line that locks 0.42 s before it fires |
 
 When one returns it has 70 percent more health and attacks 16 percent faster each time. An EMP
-blast interrupts an attack, but disables a boss only 40 percent as long. Phase 0 planned two
-other bosses, Stormcaller and Leviathan. They can still come with the campaign.
+blast interrupts an attack, but disables a boss only 40 percent as long.
 
 ## Presentation
 
@@ -177,24 +165,12 @@ other bosses, Stormcaller and Leviathan. They can still come with the campaign.
   the clouds and keep their colour.
 - **Sound:** all enemy guns share one family of sounds. A hull below the critical mark beeps.
 
-## Modes
+## Score
 
-- **Campaign:** 9 missions, 3 environments with 3 missions each. The third mission
-  in each environment is a boss.
-- **Endless survival:** difficulty rises by a budget. Each wave spends "threat
-  points" on enemies, and the budget grows over time. A boss appears every 10 waves.
-- **Multiplayer:** 2 to 4 pilots per room, free for all, first to 10 kills or
-  5 minutes. Aircraft upgrades are switched off so matches stay fair.
-
-## Score and rewards
-
-- Phase 4 counts the plain enemy value. The multiplier below is not built yet.
-- Score = enemy value x combo multiplier (1x to 5x). The combo drops when you are
-  hit or go 3 seconds without a kill.
-- Credits come from kills, objectives and finishing without damage.
-- Missions award 1 to 3 stars.
-- Credits, stars, upgrades and unlocked aircraft last for one session. They are kept
-  in memory, so reloading the page starts a new career.
+- Every enemy has a fixed value. A bonus star gives 500 points, and a power-up that is not needed 150.
+- The result screen shows the score, the enemies and bosses destroyed and the wave reached.
+- The best score of the session appears in the menu and after a flight. It is kept in memory, so it
+  starts again when the page is reloaded.
 
 ## Game states
 
@@ -203,13 +179,17 @@ stateDiagram-v2
   [*] --> Loading
   Loading --> Menu
   Loading --> Error
-  Menu --> Playing: start mission
+  Menu --> Playing: quick battle
   Playing --> Paused
   Paused --> Playing
-  Paused --> Menu: quit
-  Playing --> Victory: objective complete
-  Playing --> GameOver: health is 0
-  Victory --> Menu
-  GameOver --> Playing: retry
-  GameOver --> Menu
+  Paused --> Menu
+  Playing --> Playing: boss defeated, next wave
+  Playing --> ShotDown: hull is 0
+  ShotDown --> Playing: fly again
+  ShotDown --> Menu
 ```
+
+## Not part of version 1.0
+
+A campaign, more aircraft, upgrades to buy and multiplayer were planned in the beginning and left out
+on purpose. The game shows no entries for them.

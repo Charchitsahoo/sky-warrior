@@ -62,7 +62,14 @@ export function AbilityBar({ ref, onUse }: AbilityBarProps) {
             // The keys Q, R and F do the same. A focused button would catch the space bar.
             tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onUse(kind)}
+            // Not on click: browsers do not report one while another finger is on the stick.
+            onPointerDown={(event) => {
+              if (event.button === 0) onUse(kind);
+            }}
+            // `detail` is 0 for clicks from the keyboard and from screen readers.
+            onClick={(event) => {
+              if (event.detail === 0) onUse(kind);
+            }}
           >
             <span className="ability__dial" aria-hidden="true">
               <AbilityIcon kind={kind} />

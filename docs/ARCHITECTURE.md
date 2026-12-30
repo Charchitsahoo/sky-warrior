@@ -4,9 +4,10 @@
 
 | Part | Responsible for | Technology |
 | --- | --- | --- |
-| UI | Menus, hangar, settings, results, loading and error screens | React + CSS |
+| UI | Menus, instruments, touch controls, results, loading and error screens | React + CSS |
 | Game | Everything that moves: aircraft, bullets, effects, collisions | Phaser 3 |
-| Server (Phase 10) | Multiplayer rooms and match rules, held in memory | Node.js + Socket.IO |
+
+There is no server. The whole game runs in the browser, and hosting it means serving files.
 
 React never draws gameplay and Phaser never draws menus. React re-renders are far
 too slow for 60 updates per second, and Phaser has no layout or accessibility
@@ -14,19 +15,18 @@ support. The two sides never call each other directly:
 
 - `GameEventBus` carries the overall status (loading, ready, error) to React.
 - `BackdropControls` tells the menu background what to show.
-- `FlightLink` belongs to one flight. React asks it for a pause or restart, and the
-  scene reports its instruments, the weapons and the final result through it.
+- `FlightLink` belongs to one flight. React asks it for a pause or restart and passes on what
+  the thumbs do. The scene reports its instruments, the weapons and the final result through it.
 
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React UI] -- pause, restart --> LINK[FlightLink]
+    UI[React UI] -- pause, restart, touch --> LINK[FlightLink]
     LINK -- instruments, weapons, score, result --> UI
     LINK <--> GAME[Phaser scenes]
     GAME -- loading, ready, error --> BUS[GameEventBus]
     BUS --> UI
   end
-  GAME <-- Socket.IO, Phase 10 --> SERVER[Node server, rooms in memory]
 ```
 
 ## No database, ever
@@ -36,23 +36,21 @@ external database service and no cloud storage, and no package that needs one.
 
 | Data | Where it lives | Lost when |
 | --- | --- | --- |
-| Settings, scores, credits, upgrades, unlocked aircraft | React state and game state in the browser tab | The page is reloaded or closed |
-| Multiplayer rooms, players, match scores | Plain objects and `Map`s in the Node.js process | The match ends or the server restarts |
+| Settings and the best score of the session | React state and game state in the browser tab | The page is reloaded or closed |
 
 Losing this data is accepted. It also means:
 
-- No accounts, logins or passwords, and no feature that depends on them. A player
-  in a room is only a call sign and a socket connection.
+- No accounts, logins or passwords, and no feature that depends on them.
 - No `localStorage`, cookies or IndexedDB either. Data stays in memory.
-- Leaderboards show the current session or the current room, never a global list.
+- Records belong to the current session. There is no global leaderboard.
 
 ## Folder structure
 
-Folders are created in the phase that first needs them. Empty placeholders are
-not committed.
-
 ```
-client/                      Frontend, deployed to Vercel
+vercel.json                  Build, cache times and security headers of the live site
+client/                      The game, deployed to Vercel
+  index.html                 Metadata, and a loading screen that needs no script
+  public/                    App icons, link preview, web manifest
   public/assets/             Files loaded by Phaser at runtime
   src/
     main.tsx                 Browser entry point
@@ -64,6 +62,8 @@ client/                      Frontend, deployed to Vercel
       gameProfile.ts         Which game to start: menu background, flight or test
       FlightLink.ts          Connects one flight with its HUD, pause menu and result
       viewport.ts            How much of the world a screen of any shape shows
+      prefetchFlight.ts      Downloads the battle pictures while the visitor looks around
+      warmUp.ts              Draws every picture once behind the loading screen
       SkyWarriorsGame.ts     Phaser.Game subclass with crash reporting
       fitCanvas.ts           Fixed 16:9 canvas for the engine test
       fillCanvas.ts          Full-window canvas for the menus and the game
@@ -71,7 +71,7 @@ client/                      Frontend, deployed to Vercel
       config/                Constants and balance values, no logic
       events/                Typed event bus
       scenes/                Boot, Preload, Sky (menus), Flight, Standby (engine test)
-      input/                 Keyboard and HUD buttons, other devices later
+      input/                 Keyboard, touch screen and the buttons of the HUD
       entities/              Player, its physics and health, enemies, power-ups
       systems/               Combat rules, weapons, abilities, waves, collisions, camera
       effects/               Draws the battle: weapons, damage, explosions, weather
@@ -81,19 +81,17 @@ client/                      Frontend, deployed to Vercel
     ui/
       components/            Reusable UI pieces
       icons/                 Original line icons
-      flight/                HUD: instruments, weapons, abilities, power-ups, menus
+      flight/                HUD: instruments, touch controls, power-ups, menus
       landing/               Landing page sections
-      menu/                  Main menu, panels, settings
+      menu/                  Main menu, how to play, settings
       screens/               Full screens
     styles/                  Global CSS and design tokens
-server/                      Phase 10: backend, deployed to Render
-shared/                      Phase 10: message types used by both sides
 tools/art-studio/            Renders the aircraft and sky pictures, not shipped
 docs/                        These documents
 ```
 
 The repository uses npm workspaces (built into npm). One `npm install` at the root
-sets up everything, and `shared/` can later be imported by both sides.
+sets up everything.
 
 ## Scene flow
 
@@ -122,21 +120,29 @@ a full-screen game, so only the height is fixed now. Dodging therefore feels the
 on every ordinary screen, and a wide screen sees further ahead. Tall screens show at
 least 960 units of width and more sky instead. See `viewport.ts`.
 
-Trade-off: a wide screen has a small advantage. Multiplayer (Phase 10) needs one
-agreed area for all players, for example by limiting the width. On large monitors the
-picture is drawn smaller and scaled up, within the pixel budget below.
+Trade-off: a wide screen has a small advantage. On large monitors the picture is drawn
+smaller and scaled up, within the pixel budget below.
 
 ### Flight physics without Phaser
 `FlightModel` is plain TypeScript. It always advances in steps of 1/120 second and
 blends between the last two, so the aircraft flies the same path at 30, 60 or 240
-frames per second. It can be tested without a browser, and the multiplayer server can
-run the same code later.
+frames per second. It can be tested without a browser.
 
 ### Input from any device
-The scene asks `FlightControls` for one direction per frame. The keyboard is one
-`ControlSource`, the ability buttons of the HUD are another (`ButtonSource`). Mouse, touch or gamepad support means writing another one; the
-aircraft does not change. Keys are read by position, so WASD also works on a French
-keyboard.
+The scene asks `FlightControls` for one direction per frame. It adds up several sources, each a
+`ControlSource`: the keyboard, the thumbs on a touch screen (`TouchPad`) and the ability buttons of
+the HUD (`ButtonSource`). A gamepad would be one more class; the aircraft does not change. Keys are
+read by position, so WASD also works on a French keyboard.
+
+### Touch controls
+`TouchControls.tsx` shows a stick that appears wherever the left thumb comes down, and follows it if
+it wanders too far. The logic is in `TouchPad.ts` and is tested without a browser.
+
+- Buttons react when a finger comes down, not on `click`. Browsers report clicks only for the first
+  finger, so with one thumb on the stick nothing else would work.
+- The controls appear with the first touch and go away with the first game key, so laptops with a
+  touch screen can use both.
+- Pausing lets go of everything, even if the thumbs stay on the glass.
 
 ### Instruments do not re-render React
 The HUD values change on every frame. The components write them straight into the page.
@@ -164,11 +170,21 @@ links work with about 40 lines of code and no server rules.
 Phaser is by far the largest file in the project. It is loaded on demand, so the
 loading screen appears immediately, and a failed download can show a useful error.
 
+Three things shorten the wait. The loading screen is part of `index.html`, so it is visible before any
+script runs. The build adds hints to the page, so the browser fetches Phaser and the fonts at once
+instead of discovering them later. And while the visitor still reads the landing page,
+`prefetchFlight.ts` downloads the pictures of the battle, unless the device asks to save data.
+
+### A warm-up behind the loading screen
+Graphics drivers prepare a picture when it is drawn for the first time, not when it is loaded. In the
+first fights that stopped the game for up to half a second. `warmUp.ts` now draws every picture once,
+tiny and almost transparent, before the loading screen opens.
+
 ### Combat rules without Phaser
 `Combat` owns one battle: weapons, enemies, hits, health and score. It does not import
 Phaser. It reports what happens through `CombatEvents`, and `CombatDisplay` turns that into
-pictures. Tests can therefore play two minutes of battle in a fraction of a second, and
-the multiplayer server can use the same rules later.
+pictures. Tests can therefore play two minutes of battle in a fraction of a second, without
+a browser.
 
 `Combat` puts the pieces together, and each piece has a file of its own: `MachineGun`,
 `Magazine` (missiles and abilities), `MissileStrike`, `EmpPulse`, `Buffs` (effects that run
@@ -237,11 +253,10 @@ enemy can only be destroyed once.
 No effect uses a Phaser timer or tween. Movement, firing, smoke and explosions all advance
 by the seconds passed to `update`, so pausing freezes the whole battle.
 
-### The server decides multiplayer results (Phase 10-11)
-Clients send inputs, the server simulates and broadcasts the result. The client
-predicts its own aircraft so controls feel instant. This is the main protection
-against cheating. Render's free instance has 0.1 CPU, so the plan is a 20 Hz tick,
-2 to 4 players per room, and a cap on simultaneous rooms set by load testing.
+### If multiplayer is ever added
+It is not part of version 1.0. The plan was a small Node.js server with Socket.IO that keeps rooms in
+memory, receives inputs and decides the results. The combat rules and the flight physics do not depend
+on Phaser, so a server could run the same code.
 
 ## Phaser 3.90 problems we work around
 
@@ -269,7 +284,7 @@ has no default export.
 | Asset missing, broken or timed out | Failed downloads are retried twice, then error screen |
 | Game code throws while running | Game stops, error screen instead of a frozen picture |
 | React UI throws | `ErrorBoundary` shows the same error screen |
-| Multiplayer server asleep (Phase 10) | "Waking server" state; single player still works |
+| Graphics memory lost, which happens on phones | Phaser restores it and the battle goes on |
 
 ## Performance budget
 
@@ -300,6 +315,18 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 | Obsidian against triple spread | 11.2 / 14.0 ms | 9.9 / 13.2 ms |
 | Final explosion of a boss | 16.1 / 19.3 ms | 11.8 to 14.3 / 15.0 to 16.8 ms |
 
+Version 1.0, production build in a new browser window on the reference machine at 1366 x 768:
+
+| | Phase 9 | 1.0 |
+| --- | --- | --- |
+| Landing page ready | 3.5 s | 2.1 s |
+| Flight ready after "Play now" | 2.7 s | 1.8 s |
+| Frames per second in the first 20 seconds of a flight | 56.7 | 59.1 |
+| Longest pause in that time | 417 ms | 117 ms |
+
+After six flights in a row, the page uses as much JavaScript memory as after the second one, just
+under 10 MB.
+
 ## Dependencies
 
 | Package | Why |
@@ -314,28 +341,23 @@ Reference machine: Intel Core i3-1115G4, Intel UHD graphics, 8 GB RAM.
 | `vitest`, `happy-dom` | Automated tests |
 
 Not used on purpose: a CSS framework, a state management library, a router and
-Docker. Each will be reconsidered only if a phase really needs it.
+Docker.
 
 ## Free-tier limits
 
-Checked on 29 December 2026 against the official documentation. Check again in
-Phase 10 and Phase 13.
+Checked on 29 December 2026 against the official documentation.
 
 | Service | Limits that matter | What we do about it |
 | --- | --- | --- |
 | [Vercel Hobby](https://vercel.com/docs/plans/hobby) | Personal, non-commercial use only. 100 GB transfer and 1,000,000 CDN requests per month | Compressed assets, long cache times |
-| [Render Free](https://render.com/docs/free) | Sleeps after 15 minutes without traffic, takes about 1 minute to wake. 750 hours per month. 0.1 CPU, 512 MB RAM. May restart at any time | "Waking server" screen, reconnect logic, rooms live in memory, so a restart ends running matches and players see a clear message |
 
-Two warnings:
-
-- **Render:** with a payment method on file, exceeding the included bandwidth is
-  billed. Without one, services are suspended instead. Do not add a card.
-- **Vercel:** ads, sales or paid features count as commercial use and are not
-  allowed on the Hobby plan.
+A visit with a flight downloads about 3.7 MB, so 100 GB are enough for roughly 25,000 first visits a
+month. Ads, sales or paid features count as commercial use and are not allowed on the Hobby plan.
 
 ## Security rules
 
 - Only variables starting with `VITE_` reach the browser, and everything there is
-  public. Secrets live only on the server.
-- `.env` files are ignored by Git. `.env.example` files are added in the phase that
-  introduces the first variable. There are none yet.
+  public. The game has no secrets.
+- `.env` files are ignored by Git. `client/.env.example` explains the only variable, which is optional.
+- `vercel.json` sends a content security policy: scripts, pictures and connections only from our own
+  address. `npm run preview` sends the same headers, so a mistake shows up before it is online.

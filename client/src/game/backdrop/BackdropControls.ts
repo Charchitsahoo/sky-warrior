@@ -1,12 +1,5 @@
 /** What the animated background shows. Each menu entry has its own sky and pose. */
-export type BackdropView =
-  | 'landing'
-  | 'flight'
-  | 'campaign'
-  | 'endless'
-  | 'hangar'
-  | 'multiplayer'
-  | 'settings';
+export type BackdropView = 'landing' | 'flight' | 'help' | 'settings';
 
 export type BackdropQuality = 'high' | 'performance';
 

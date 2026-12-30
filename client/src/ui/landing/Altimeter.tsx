@@ -6,7 +6,7 @@ import './Altimeter.css';
 const STOPS: readonly { id: SectionId; label: string }[] = [
   { id: 'about', label: 'About' },
   { id: 'features', label: 'Features' },
-  { id: 'modes', label: 'Game modes' },
+  { id: 'enemies', label: 'Enemies' },
 ];
 
 const TOP_FEET = 38_000;

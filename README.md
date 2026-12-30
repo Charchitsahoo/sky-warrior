@@ -1,26 +1,64 @@
 # Sky Warriors
 
-A 2D side-scrolling air combat game for the browser, built with React, TypeScript
-and Phaser 3.
+Arcade air combat in the browser. Fly a twin-engine fighter against waves of enemy aircraft
+and giant bosses, on a computer with the keyboard or on a phone with both thumbs.
 
-**Status:** Phase 9 of 13 (advanced graphics, sound and cinematic bosses). Phases 7 and 8 are
-skipped for now. Press **Play now** to fight waves of enemy aircraft, with a boss after every
-fifth wave. See the [roadmap](docs/ROADMAP.md).
+![A battle at sunset: the player fires at a formation of red fighters and a bomber](docs/images/battle.jpg)
 
-## Run it
+Built with React, TypeScript and Phaser 3. All artwork, sounds and music are original and made
+for this project. There is nothing to install, no account and no database.
+
+| | |
+| --- | --- |
+| ![Ironclad, a flying fortress, in a thunderstorm](docs/images/ironclad.jpg) | ![Obsidian against the laser on a violet night](docs/images/obsidian.jpg) |
+| ![The main menu above the clouds](docs/images/menu.jpg) | ![Touch controls on a phone: a stick on the left, trigger and abilities on the right](docs/images/phone.jpg) |
+
+## Features
+
+- **Five enemy types and two bosses**, each with its own way of flying and shooting, in 14 formations
+- **Four weapon levels** from a cannon to a laser, homing missiles and three special abilities
+- **Six power-ups** that fall from the sky
+- **Day, night and weather:** sunsets, moonlit nights, rain and thunderstorms while you fight
+- **Sound and music calculated in the browser**, so there are no audio files to download
+- **Keyboard and touch:** the controls change by themselves with whatever you use
+- **60 frames per second** on an ordinary laptop with integrated graphics
+- Settings for sound, graphics and reduced motion
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Fly | W A S D or arrow keys | Drag anywhere on the left |
+| Machine gun | Space (hold) | Trigger (hold) |
+| Launch a missile | Shift or E | Missile button |
+| Missile strike | Q or 1 | First small button |
+| EMP blast | R or 2 | Second small button |
+| Shield | F or 3 | Third small button |
+| Pause | Esc or P | Pause button |
+| Sound on or off | M | In the pause menu |
+
+In the menus, use the arrow keys, Enter and Esc, or click and tap.
+
+- The gun overheats if you hold it for too long. On a phone, the ring around the trigger shows
+  its temperature.
+- On a phone, turn the screen sideways for a larger view, and tap the full screen button if your
+  browser shows one.
+- Windows may ask about Sticky Keys when you press Shift five times in a row. Answer no, or
+  use E instead.
+- The game pauses by itself when you switch to another window.
+
+## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.13 or newer.
 
 ```
+git clone https://github.com/Charchitsahoo/sky-warrior.git
+cd sky-warrior
 npm install
 npm run dev
 ```
 
 Then open http://localhost:5173.
-
-## Commands
-
-Run these in the project's main folder.
 
 | Command | What it does |
 | --- | --- |
@@ -30,34 +68,9 @@ Run these in the project's main folder.
 | `npm run preview` | Serves the production build at http://localhost:4173 |
 | `npm run test` | Runs the automated tests |
 
-## Controls
+## The battle
 
-| Key | While flying | In the menus |
-| --- | --- | --- |
-| W or arrow up | Climb | Previous entry |
-| S or arrow down | Dive | Next entry |
-| A or arrow left | Fall back | - |
-| D or arrow right | Move ahead | - |
-| Space (hold) | Machine gun | - |
-| Shift | Launch a missile (also E) | - |
-| Q | Missile strike (also 1) | - |
-| R | EMP blast (also 2) | - |
-| F | Shield (also 3) | - |
-| Esc | Pause and resume (also P) | Go back |
-| Enter | - | Open or choose |
-| M | Sound on or off | Sound on or off |
-| Left and right | - | Move a volume slider in the pause menu |
-
-The three abilities also have buttons on the screen that you can click or tap. The gun
-overheats if you hold it for too long. Flying into an enemy damages you both.
-
-Windows may ask about Sticky Keys when you press Shift five times in a row. Answer no, or
-use E instead.
-
-The game also pauses by itself when you switch to another window. You need a keyboard
-to fly; touch and mouse controls come later.
-
-## Enemies
+### Enemies
 
 Everything enemies fire is pink. A pink glow at the muzzle shows who is about to shoot.
 
@@ -69,10 +82,10 @@ Everything enemies fire is pink. A pink glow at the muzzle shows who is about to
 | Bomber | Wave 4 | Slow and tough, fires fans of heavy shells | 600 |
 | Elite (black and gold) | Wave 6 | Keeps its distance, dodges, fires aimed bursts | 1,000 |
 
-They fly in 14 formations. With every wave they get tougher, shoot more often and combine
-into harder groups. Nobody appears right in front of you or shoots at close range.
+With every wave they get tougher, shoot more often and combine into harder groups. Nobody
+appears right in front of you or shoots at close range.
 
-## Bosses
+### Bosses
 
 A warning announces every boss. The marks on its health bar show where it changes tactics.
 
@@ -84,7 +97,7 @@ A warning announces every boss. The marks on its health bar show where it change
 They return in turn every five waves, stronger each time. A pink line shows where a beam or a
 dash will hit. A victory brings power-ups, missiles and ability uses.
 
-## Power-ups
+### Power-ups
 
 They fall from the top of the screen every 12 to 19 seconds. Fly into one to collect it.
 
@@ -99,7 +112,7 @@ They fall from the top of the screen every 12 to 19 seconds. Fly into one to col
 
 A repair or an upgrade that you do not need gives 150 points instead.
 
-## Weapon levels
+### Weapon levels
 
 | Level | Weapon | Shots |
 | --- | --- | --- |
@@ -108,7 +121,7 @@ A repair or an upgrade that you do not need gives 150 points instead.
 | 3 | Triple spread | Three bullets that spread out, the middle one is stronger |
 | 4 | Laser | A beam that burns through everything in its line. Overheats sooner |
 
-## Special abilities
+### Special abilities
 
 | Ability | Effect | Recharges in |
 | --- | --- | --- |
@@ -117,42 +130,32 @@ A repair or an upgrade that you do not need gives 150 points instead.
 | Shield | 4.5 seconds of protection. It damages whatever touches it | 20 seconds |
 
 You start with two uses of each. After every three waves you get one use of each back (three
-at most) and up to three missiles. The game does not let you waste an ability: a strike or an
-EMP blast needs an enemy on the screen. An enemy outside the blast is not affected, though.
+at most) and up to three missiles.
 
-## Sound
+## Good to know
 
-The game has a soundtrack for the menu, the battle and the bosses, and sounds for every weapon,
-hit, explosion, power-up and warning. All of it is original and calculated in the browser, so
-there are no audio files to download or license.
+- **Sound** starts after your first click, tap or key press, because browsers do not allow it earlier.
+- **Reduced motion** (in the settings, or taken from your device) turns off lightning flashes,
+  screen shake, the brightest explosion flashes and most interface animations.
+- **Graphics: Performance** draws fewer particles and pixels. If a computer cannot keep up, the
+  game does that by itself.
+- **Nothing is saved.** Settings and the best score last until you close or reload the page. This
+  project has [no database](docs/ARCHITECTURE.md#no-database-ever) by design.
 
-- Browsers allow sound only after your first click or key press. Until then the game is silent.
-- The settings and the pause menu have sliders for the master volume, music and effects.
-- `M` or the speaker button turns everything off and on.
-- The sound stops while the window is hidden, and the music gets quiet while you pause.
+## Deployment
 
-## Sky and weather
+The game is a static website without a server. [vercel.json](vercel.json) holds everything
+Vercel needs: the build command, long cache times for files that never change, and security headers.
 
-One day in the game takes about four minutes: day, golden light, sunset, a night with moon and
-stars, and dawn. Clouds build up into rain and thunderstorms and clear again. Ironclad brings a
-storm with it, Obsidian a violet night with dry lightning. None of this changes the rules.
+1. Import the repository at [vercel.com/new](https://vercel.com/new).
+2. Leave all settings as they are and press **Deploy**.
 
-**Reduced motion** (in the settings, or taken from your device) turns off lightning flashes,
-screen shake, the brightest explosion flashes and most interface animations. **Graphics:
-Performance** draws fewer particles and pixels. If your computer cannot keep up, the game
-reduces them by itself.
-
-Nothing is saved: settings return to their defaults when you reload the page. This
-project has [no database](docs/ARCHITECTURE.md#no-database-ever) by design.
-
-## Changing the artwork
-
-The aircraft, clouds and mountains are rendered by a small tool that is not part of
-the game. You only need it to change the pictures. See [Assets](docs/ASSETS.md).
+Every push to `main` then publishes a new version. No environment variable is required.
+[client/.env.example](client/.env.example) explains the only optional one.
 
 ## Documentation
 
-- [Game design](docs/GAME_DESIGN.md): mechanics, aircraft, enemies, modes
-- [Architecture](docs/ARCHITECTURE.md): structure, technical decisions, free-tier limits
-- [Assets](docs/ASSETS.md): artwork plan, licences, credits
-- [Roadmap](docs/ROADMAP.md): phases, status, risks
+- [Game design](docs/GAME_DESIGN.md): mechanics, balance, enemies and bosses
+- [Architecture](docs/ARCHITECTURE.md): structure, technical decisions, performance, limits
+- [Assets](docs/ASSETS.md): how pictures, sounds and music are made, licences and credits
+- [Roadmap](docs/ROADMAP.md): what was built when

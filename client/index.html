@@ -3,19 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0d1b2a" />
-    <meta name="description" content="Sky Warriors is a 2D side-scrolling air combat game." />
+    <title>Sky Warriors: arcade air combat in your browser</title>
+    <meta
+      name="description"
+      content="Climb into a twin-engine fighter and take on waves of enemy aircraft and giant bosses. A free 2D air combat game for desktop and phone, with nothing to install."
+    />
+    <meta name="theme-color" content="#0a1a30" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Sky Warriors</title>
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- The preview that chats and social networks show. %SITE_URL% is filled in by the build. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sky Warriors" />
+    <meta property="og:title" content="Sky Warriors: rule the skies" />
+    <meta
+      property="og:description"
+      content="Arcade air combat in your browser. Waves of enemy aircraft, giant bosses, storms and lasers. Free to play."
+    />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A white twin-engine fighter above snowy mountains, with the words Rule the skies" />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <style>
       /* Applied before the main stylesheet loads, so there is no white flash. */
       html {
-        background: #0d1b2a;
+        background: #0a1a30;
+        color: #f5f9fd;
       }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The same loading screen as in LoadingScreen.tsx. It is visible before any script runs. -->
+      <div class="screen screen--loading">
+        <p class="screen__title">Sky Warriors</p>
+        <div class="progress progress--waiting">
+          <div class="progress__fill" style="transform: scaleX(0.3)"></div>
+        </div>
+        <p class="screen__text">Starting engine</p>
+      </div>
+    </div>
     <noscript>Sky Warriors needs JavaScript to run. Please enable it and reload.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

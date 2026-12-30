@@ -1,7 +1,15 @@
 import './ControlKeys.css';
 
 /** A short reminder of the controls. The arrow keys work as well as the letters. */
-export function ControlKeys() {
+export function ControlKeys({ touch }: { touch: boolean }) {
+  if (touch) {
+    return (
+      <div className="keys keys--touch">
+        <p className="keys__list">Drag on the left to fly. Hold the trigger to shoot.</p>
+        <p className="keys__list keys__turn">Turn your phone sideways for a larger view.</p>
+      </div>
+    );
+  }
   return (
     <div className="keys">
       <p className="keys__list">
@@ -16,7 +24,6 @@ export function ControlKeys() {
           <kbd>M</kbd> Sound
         </span>
       </p>
-      <p className="keys__touch">You need a keyboard to fly. Touch controls come later.</p>
     </div>
   );
 }

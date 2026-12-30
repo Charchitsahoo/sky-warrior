@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { createGame } from './game/createGame';
 import type { FlightLink, Telemetry } from './game/FlightLink';
+import { sessionBest } from './game/FlightLink';
 
 // As in GameScreen.test.tsx, the engine is replaced. These tests cover the interface.
 vi.mock('./game/createGame', () => ({ createGame: vi.fn() }));
@@ -87,7 +88,7 @@ describe('App', () => {
     expect(host.querySelector('h1')?.textContent).toBe('Rule the skies.');
 
     await click(find('a', 'Main menu'));
-    await until(() => text().includes('Aircraft hangar'));
+    await until(() => text().includes('How to play'));
 
     await press('Escape');
     await until(() => host.querySelector('h1')?.textContent === 'Rule the skies.');
@@ -101,21 +102,28 @@ describe('App', () => {
     expect(active()).toBe('Quick battle');
 
     await press('ArrowDown');
-    expect(active()).toBe('Campaign');
+    expect(active()).toBe('How to play');
     await press('ArrowUp');
     await press('ArrowUp');
     expect(active()).toBe('Settings');
   });
 
-  it.each(['Campaign', 'Endless survival', 'Aircraft hangar', 'Multiplayer'])(
-    'says that %s is not ready yet',
-    async (name) => {
-      await openAt('#/menu');
-      await click(find('.menu-list a', name));
-      await until(() => host.querySelector('.panel h2')?.textContent === name);
-      expect(host.querySelector('.upcoming__status')?.textContent).toBe('Coming soon');
-    },
-  );
+  it('explains the controls and every power-up', async () => {
+    await openAt('#/menu');
+    await click(find('.menu-list a', 'How to play'));
+    await until(() => host.querySelector('.panel h2')?.textContent === 'How to play');
+    expect(host.querySelectorAll('.controls tbody tr')).toHaveLength(5);
+    expect(host.querySelectorAll('.power-list li')).toHaveLength(6);
+    await press('Escape');
+    await until(() => host.querySelector('.menu-list'));
+  });
+
+  it('has no entry that leads nowhere', async () => {
+    await openAt('#/menu');
+    const entries = [...host.querySelectorAll('.menu-list__label')].map((e) => e.textContent);
+    expect(entries).toEqual(['Quick battle', 'How to play', 'Settings']);
+    expect(text()).not.toMatch(/coming soon|in development/i);
+  });
 
   it('keeps settings while the app runs, and stores nothing in the browser', async () => {
     await openAt('#/menu/settings');
@@ -317,6 +325,8 @@ describe('Quick battle', () => {
     await act(async () => link().finish({ score: 12_350, kills: 21, wave: 7, bosses: 1 }));
     expect(dialog()?.textContent).toContain('Shot down');
     expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual(['12,350', '21', '7', '1']);
+    // Nothing to compare the first flight with.
+    expect(host.querySelector('.result__record')).toBeNull();
     await pressCode('Escape');
     expect(link().paused).toBe(false);
 
@@ -325,6 +335,69 @@ describe('Quick battle', () => {
     expect(link().flightNumber).toBe(2);
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(host.querySelector('main'));
+  });
+
+  it('remembers the best score until the page is closed', async () => {
+    await openAt('#/play');
+    const before = sessionBest();
+    const end = (score: number): Promise<void> =>
+      act(async () => {
+        link().restart();
+        link().finish({ score, kills: 1, wave: 1, bosses: 0 });
+      });
+    await end(before + 500);
+    expect(sessionBest()).toBe(before + 500);
+    await end(before + 20);
+    expect(host.querySelector('.result__record')).toBeNull();
+    expect(dialog()?.textContent).toContain(`Best this session${(before + 500).toLocaleString('en-US')}`);
+    await end(before + 900);
+    expect(host.querySelector('.result__record')?.textContent).toBe('New best');
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('shows controls for the thumbs once the screen is touched, and keys once a key is pressed', async () => {
+    await openAt('#/play');
+    const thumbs = (): Element | null => host.querySelector('.touch');
+    const pointer = (target: Element, type: string, x: number, y: number, pointerId = 1): Promise<void> =>
+      act(async () => {
+        const init = { bubbles: true, pointerType: 'touch', pointerId, clientX: x, clientY: y };
+        target.dispatchEvent(new PointerEvent(type, init));
+      });
+    expect(thumbs()).toBeNull();
+    await pointer(host, 'pointerdown', 5, 5);
+    expect(thumbs()).not.toBeNull();
+    expect(host.querySelectorAll('.abilities')).toHaveLength(1);
+
+    const zone = host.querySelector<HTMLElement>('.touch__zone');
+    const trigger = host.querySelector<HTMLElement>('.touch__trigger');
+    const missile = host.querySelector<HTMLElement>('.touch__missile');
+    if (!zone || !trigger || !missile) throw new Error('No controls');
+    // The test browser knows no pointer capture.
+    zone.setPointerCapture = trigger.setPointerCapture = () => undefined;
+    await pointer(zone, 'pointerdown', 100, 100, 1);
+    await pointer(zone, 'pointermove', 100, 300, 1);
+    // A second finger on the same side does not take over the stick.
+    await pointer(zone, 'pointermove', 900, 100, 7);
+    await pointer(trigger, 'pointerdown', 700, 300, 2);
+    await pointer(missile, 'pointerdown', 600, 300, 3);
+    expect(link().touch.read()).toEqual({ x: 0, y: 1, fire: true, missile: true, abilities: [] });
+    const ability = host.querySelector<HTMLElement>('.ability[title="EMP blast"]');
+    if (ability) await pointer(ability, 'pointerdown', 700, 200, 4);
+    expect(link().takeRequests()).toEqual(['emp']);
+
+    link().report({ ...NOW, heat: 0.5, missiles: 0, gun: 'overheated' });
+    expect(missile.dataset.state).toBe('empty');
+    expect([trigger.dataset.gun, trigger.style.getPropertyValue('--heat')]).toEqual(['overheated', '0.50']);
+
+    // Pausing lets go of everything, also while the thumbs stay down.
+    await pointer(find('button', 'Pause'), 'pointerdown', 780, 20, 5);
+    expect(link().paused).toBe(true);
+    await click(find('button', 'Resume'));
+    expect(link().touch.read()).toMatchObject({ x: 0, y: 0, fire: false, missile: false });
+
+    await pressCode('KeyW');
+    expect(thumbs()).toBeNull();
+    expect(host.querySelectorAll('.abilities')).toHaveLength(1);
   });
 
   it('does not press a button with a key that is still held from the battle', async () => {

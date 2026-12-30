@@ -25,7 +25,7 @@
 
 Phase 0 planned layered SVG aircraft. Rendering a 3D model instead gives real light,
 shadow and surface detail, and every bank angle comes for free. The model is written
-in code, so new paint for the hangar is a change of colours and a new export.
+in code, so new paint is a change of colours and a new export.
 
 ### Render the pictures again
 
@@ -95,7 +95,8 @@ Rain, lightning, moon, sparks, embers and shockwaves are painted in code as well
 | File | Author | Licence | Source |
 | --- | --- | --- | --- |
 | `client/public/assets/images/emblem.svg` | Made for Sky Warriors | Project | Original |
-| `client/public/favicon.svg` | Made for Sky Warriors | Project | Original |
+| `client/public/favicon.svg`, `client/public/icons/*` | Made for Sky Warriors | Project | Original |
+| `client/public/preview.jpg`, `docs/images/*` | Made for Sky Warriors | Project | Pictures of the game itself |
 | `client/public/assets/menu/*` | Made for Sky Warriors | Project | Original, from `tools/art-studio` |
 | `client/public/assets/combat/*` | Made for Sky Warriors | Project | Original, from `tools/art-studio` |
 | Icons in `client/src/ui/icons` | Made for Sky Warriors | Project | Original |

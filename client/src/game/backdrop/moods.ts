@@ -62,54 +62,48 @@ const DUSK: Mood = {
   aircraft: 0xb9cbe6,
 };
 
+/** Low, warm light over the mountains. */
+export const GOLDEN: Mood = {
+  ...DAY,
+  sky: [0x0b2c5e, 0x265f9f, 0x689fce, 0xefc394, 0xfbe3c6],
+  sunColor: 0xffd49a,
+  sunX: 0.7,
+  sunY: 0.57,
+  sunGlow: 0.95,
+  rays: 0.32,
+  farMountains: 0xd8d3dc,
+  nearMountains: 0xe6dcda,
+  farClouds: 0xffeedb,
+  nearClouds: 0xf6e6da,
+  clouds: 0xffeedd,
+  floor: 0xdcc9bf,
+  aircraft: 0xfff6ec,
+};
+
+/** The sun is going down and the fight is not over. */
+export const SUNSET: Mood = {
+  ...DAY,
+  sky: [0x07152f, 0x173664, 0x46648f, 0xdc8a4f, 0xf3b57c],
+  sunColor: 0xff9a4d,
+  sunX: 0.62,
+  sunY: 0.64,
+  sunGlow: 1,
+  rays: 0.26,
+  stars: 0.25,
+  farMountains: 0x8a7c92,
+  nearMountains: 0x6d6a86,
+  farClouds: 0xe2ad8e,
+  nearClouds: 0xa98f9c,
+  clouds: 0xd9ab95,
+  floor: 0x7d7088,
+  aircraft: 0xffe3cc,
+};
+
 const MENU: Record<Exclude<BackdropView, 'landing'>, Mood> = {
   // A quick battle looks the same in the menu and in the game.
   flight: { ...DAY, sunX: 0.8, sunY: 0.34 },
-  // First light over the mountains.
-  campaign: {
-    ...DAY,
-    sky: [0x0b2c5e, 0x265f9f, 0x689fce, 0xefc394, 0xfbe3c6],
-    sunColor: 0xffd49a,
-    sunX: 0.7,
-    sunY: 0.57,
-    sunGlow: 0.95,
-    rays: 0.32,
-    farMountains: 0xd8d3dc,
-    nearMountains: 0xe6dcda,
-    farClouds: 0xffeedb,
-    nearClouds: 0xf6e6da,
-    clouds: 0xffeedd,
-    floor: 0xdcc9bf,
-    aircraft: 0xfff6ec,
-  },
-  // The sun is going down and the fight is not over.
-  endless: {
-    ...DAY,
-    sky: [0x07152f, 0x173664, 0x46648f, 0xdc8a4f, 0xf3b57c],
-    sunColor: 0xff9a4d,
-    sunX: 0.62,
-    sunY: 0.64,
-    sunGlow: 1,
-    rays: 0.26,
-    stars: 0.25,
-    farMountains: 0x8a7c92,
-    nearMountains: 0x6d6a86,
-    farClouds: 0xe2ad8e,
-    nearClouds: 0xa98f9c,
-    clouds: 0xd9ab95,
-    floor: 0x7d7088,
-    aircraft: 0xffe3cc,
-  },
-  // Clear air and flat light, so the aircraft is easy to inspect.
-  hangar: {
-    ...DAY,
-    sky: [0x062b65, 0x135aa9, 0x3c93db, 0x9bd0f2, 0xe2f2fc],
-    sunX: 0.88,
-    sunY: 0.16,
-    rays: 0.2,
-  },
-  // High and cold, with a wingman.
-  multiplayer: {
+  // High and cold, with an instructor at your side.
+  help: {
     ...DUSK,
     sky: [0x030916, 0x061632, 0x0f2d5c, 0x27589a, 0x78abd9],
     sunColor: 0xbfdcff,

@@ -32,6 +32,8 @@ const GAME_KEYS = new Set([
   ...MISSILE_KEYS,
 ]);
 
+export const isGameKey = (code: string): boolean => GAME_KEYS.has(code);
+
 /** Keys that would scroll the page. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 

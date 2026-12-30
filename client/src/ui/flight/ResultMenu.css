@@ -28,3 +28,53 @@
   color: var(--color-dawn-bright);
   font-size: clamp(2rem, 8vh, 3.75rem);
 }
+
+.result__record {
+  display: inline-block;
+  margin-left: 0.75rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 4px;
+  background: var(--color-dawn);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  animation: result-record 520ms 700ms var(--ease-out) backwards;
+}
+
+@keyframes result-record {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* The lines arrive one after the other, like a report that is read out. */
+.result div {
+  animation: result-line 420ms var(--ease-out) backwards;
+}
+
+.result div:nth-child(1) {
+  animation-delay: 160ms;
+}
+
+.result div:nth-child(2) {
+  animation-delay: 250ms;
+}
+
+.result div:nth-child(3) {
+  animation-delay: 340ms;
+}
+
+.result div:nth-child(n + 4) {
+  animation-delay: 430ms;
+}
+
+@keyframes result-line {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+:root[data-motion='reduced'] :is(.result div, .result__record) {
+  animation: none;
+}

@@ -30,32 +30,11 @@ const menuIcons: Record<MenuItemId, ReactNode> = {
       <path d="M4 22h8M8 27h14M17 22h11" />
     </Icon>
   ),
-  campaign: (
+  help: (
     <Icon>
-      <path d="M4 25l5-7 5 3 6-9" strokeDasharray="2.5 3.4" />
-      <circle cx="4.5" cy="25.5" r="1.8" />
-      <path d={jet(23, 9, 6)} fill="currentColor" stroke="none" />
-      <path d="M17 27h11M20 23.5h8" />
-    </Icon>
-  ),
-  endless: (
-    <Icon>
-      <path d="M16 16c-2.6-3.8-4.6-5.6-7.2-5.6a5.6 5.6 0 000 11.2c2.6 0 4.6-1.8 7.2-5.6s4.6-5.6 7.2-5.6a5.6 5.6 0 11-4.3 9.2" />
-      <path d="M22.3 16.4l-3.8 3 4 2.8" />
-    </Icon>
-  ),
-  hangar: (
-    <Icon>
-      <path d="M3 27V15.5C3 9.7 8.8 5 16 5s13 4.7 13 10.5V27" />
-      <path d="M7 27V16.5C7 12 11 8.7 16 8.7s9 3.3 9 7.8V27" opacity=".55" />
-      <path d="M16 13l1.3 5.2 5 3.6v1.5l-5-.9-.4 2.3 1.6 1.3h-5l1.6-1.3-.4-2.3-5 .9v-1.5l5-3.6z" fill="currentColor" stroke="none" />
-    </Icon>
-  ),
-  multiplayer: (
-    <Icon>
-      <path d={jet(20, 10.5, 6)} fill="currentColor" stroke="none" />
-      <path d={jet(10, 18, 5)} />
-      <path d={jet(23, 24, 4)} />
+      <path d="M7 5h15l4 4v18H7z" />
+      <path d="M13 12.4a3.1 3.1 0 116 .8c-.5 1.6-2.9 1.9-2.9 4.2" />
+      <circle cx="16.1" cy="21.6" r="1.3" fill="currentColor" stroke="none" />
     </Icon>
   ),
   settings: (
@@ -90,15 +69,6 @@ export const FullscreenIcon = ({ active }: { active: boolean }) => (
           : 'M5 12V5h7M20 5h7v7M27 20v7h-7M12 27H5v-7'
       }
     />
-  </Icon>
-);
-
-/** A flight helmet with the visor down. */
-export const PilotIcon = () => (
-  <Icon>
-    <path d="M6 20v-4C6 9.9 10.5 5 16 5s10 4.9 10 11v4" />
-    <path d="M6.2 14.5h19.6v3.3c0 2.6-2.6 4.2-5.3 4.2h-9c-2.7 0-5.3-1.6-5.3-4.2z" fill="currentColor" stroke="none" />
-    <path d="M12 22.5l1.5 4h5l1.5-4" />
   </Icon>
 );
 

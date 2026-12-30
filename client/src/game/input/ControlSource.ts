@@ -19,9 +19,9 @@ export interface Commands extends Steering {
 export const NO_COMMANDS: Commands = { x: 0, y: 0, fire: false, missile: false, abilities: [] };
 
 /**
- * One way to control the aircraft. The keyboard is the first. Mouse, touch and
- * gamepad can be added by writing another class with this shape and passing it to
- * `FlightControls`. The aircraft itself does not change.
+ * One way to control the aircraft, such as the keyboard or a touch screen. More can be
+ * added by writing another class with this shape and passing it to `FlightControls`. The
+ * aircraft itself does not change.
  */
 export interface ControlSource {
   /** Called once per frame. A stick or finger may return directions between 0 and 1. */

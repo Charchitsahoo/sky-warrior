@@ -9,10 +9,12 @@ import type { InstrumentHandle } from './instrument';
 import { PickupNote } from './PickupNote';
 import { usePreferences } from '../../settings/PreferencesContext';
 import { IconButton } from '../components/IconButton';
-import { PauseIcon, SoundIcon } from '../icons/icons';
+import { useFullscreen } from '../components/useFullscreen';
+import { FullscreenIcon, PauseIcon, SoundIcon } from '../icons/icons';
 import { ControlKeys } from './ControlKeys';
 import type { TapeHandle } from './Tape';
 import { Tape } from './Tape';
+import { TouchControls } from './TouchControls';
 import { VictoryBanner } from './VictoryBanner';
 import { WeaponPanel } from './WeaponPanel';
 import './Hud.css';
@@ -24,6 +26,8 @@ interface HudProps {
   link: FlightLink;
   /** True while a menu is open, so the keyboard cannot reach this layer. */
   inert: boolean;
+  /** Shows controls for the thumbs instead of the keys. */
+  touch: boolean;
   onPause: () => void;
 }
 
@@ -31,8 +35,10 @@ interface HudProps {
  * The instruments. Their values change on every frame, so they are written straight
  * into the page instead of going through React.
  */
-export function Hud({ link, inert, onPause }: HudProps) {
+export function Hud({ link, inert, touch, onPause }: HudProps) {
   const { settings, update } = usePreferences();
+  const fullscreen = useFullscreen();
+  const thumbs = useRef<InstrumentHandle>(null);
   const speed = useRef<TapeHandle>(null);
   const altitude = useRef<TapeHandle>(null);
   const hull = useRef<HTMLDivElement>(null);
@@ -56,7 +62,7 @@ export function Hud({ link, inert, onPause }: HudProps) {
     return link.onTelemetry((now) => {
       speed.current?.show(now.speedKmh);
       altitude.current?.show(now.altitudeFeet);
-      const parts = [weapons, abilities, buffs, pickup, bossBar, warning, victory];
+      const parts = [weapons, abilities, thumbs, buffs, pickup, bossBar, warning, victory];
       for (const part of parts) part.current?.show(now);
       hull.current?.style.setProperty('--level', now.hull.toFixed(3));
       hull.current?.classList.toggle('is-low', now.hull <= PLAYER.critical);
@@ -72,10 +78,17 @@ export function Hud({ link, inert, onPause }: HudProps) {
     });
   }, [link]);
 
+  const abilityBar = <AbilityBar ref={abilities} onUse={(ability) => link.requestAbility(ability)} />;
+
   return (
-    <div className="hud" inert={inert}>
+    <div className={touch ? 'hud is-touch' : 'hud'} inert={inert}>
       <div ref={cinema} className="hud__cinema" aria-hidden="true" />
       <div ref={hurt} className="hud__hurt" aria-hidden="true" />
+      {touch && (
+        <TouchControls ref={thumbs} pad={link.touch} active={!inert}>
+          {abilityBar}
+        </TouchControls>
+      )}
       <div className="hud__status">
         <div ref={hull} className="hud__hull">
           <span>Hull</span>
@@ -110,17 +123,24 @@ export function Hud({ link, inert, onPause }: HudProps) {
             <SoundIcon on={settings.sound} />
           </IconButton>
         </div>
-        <IconButton label="Pause" onClick={onPause}>
+        {touch && fullscreen.supported && !fullscreen.active && (
+          <div className="hud__fullscreen">
+            <IconButton label="Full screen" onClick={() => void fullscreen.toggle()}>
+              <FullscreenIcon active={false} />
+            </IconButton>
+          </div>
+        )}
+        <IconButton label="Pause" immediate onClick={onPause}>
           <PauseIcon />
         </IconButton>
       </div>
 
       <Tape ref={speed} name="Speed" unit="km/h" side="left" from={400} to={1400} step={100} />
       <div className="hud__middle">
-        <ControlKeys />
+        <ControlKeys touch={touch} />
         <div className="hud__arms">
           <WeaponPanel ref={weapons} />
-          <AbilityBar ref={abilities} onUse={(ability) => link.requestAbility(ability)} />
+          {!touch && abilityBar}
         </div>
       </div>
       <Tape

@@ -1,0 +1,253 @@
+/* Sizes follow the shorter side of the screen, so thumbs reach everything on a phone. */
+.hud.is-touch {
+  --touch: clamp(3.25rem, 9vmin, 4.5rem);
+}
+
+.touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.touch__zone {
+  position: absolute;
+  top: 5rem;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* At rest it shows where to put the thumb. Then it follows. */
+.touch__stick {
+  --rest: calc(var(--touch) * 1.45);
+
+  position: absolute;
+  top: var(--top, calc(100% - var(--rest)));
+  left: var(--left, var(--rest));
+  width: 6.5rem;
+  height: 6.5rem;
+  border: 2px solid rgb(245 249 253 / 55%);
+  border-radius: 50%;
+  background: rgb(var(--color-ink-rgb) / 28%);
+  opacity: 0.6;
+  transition: opacity 200ms ease;
+  translate: -50% -50%;
+}
+
+.touch__stick:not(.is-held) {
+  top: calc(100% - var(--rest));
+  left: var(--rest);
+}
+
+.touch__stick.is-held {
+  border-color: var(--color-dawn-bright);
+  opacity: 1;
+}
+
+/* Four marks that say: in any direction. */
+.touch__stick::before {
+  --mark: linear-gradient(rgb(245 249 253 / 85%), rgb(245 249 253 / 85%));
+
+  position: absolute;
+  inset: 0.4375rem;
+  background:
+    var(--mark) 50% 0 / 2px 0.5rem,
+    var(--mark) 50% 100% / 2px 0.5rem,
+    var(--mark) 0 50% / 0.5rem 2px,
+    var(--mark) 100% 50% / 0.5rem 2px;
+  background-repeat: no-repeat;
+  content: '';
+}
+
+.touch__stick i {
+  position: absolute;
+  inset: 27%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #fff, #b9d0e6 70%);
+  box-shadow: 0 0.25rem 0.75rem rgb(var(--color-ink-rgb) / 60%);
+  transform: translate(var(--x, 0), var(--y, 0));
+}
+
+.touch__right {
+  position: absolute;
+  right: clamp(0.75rem, 2.2vw, 1.75rem);
+  bottom: clamp(0.75rem, 2.2vw, 1.75rem);
+  display: grid;
+  justify-items: end;
+  gap: calc(var(--touch) * 0.25);
+}
+
+.touch__weapons {
+  display: flex;
+  align-items: end;
+  gap: calc(var(--touch) * 0.28);
+}
+
+.touch__button {
+  position: relative;
+  display: grid;
+  width: calc(var(--touch) * 1.2);
+  height: calc(var(--touch) * 1.2);
+  padding: 0;
+  border: 2px solid rgb(245 249 253 / 60%);
+  border-radius: 50%;
+  background: rgb(var(--color-ink-rgb) / 72%);
+  color: var(--color-paper);
+  place-items: center;
+  touch-action: none;
+  transition: scale 90ms ease;
+  -webkit-touch-callout: none;
+}
+
+.touch__button .icon {
+  width: 56%;
+  height: 56%;
+}
+
+.touch__button:is(.is-held, :active) {
+  scale: 0.93;
+}
+
+/* The ring around the trigger is the temperature of the gun. */
+.touch__trigger {
+  width: calc(var(--touch) * 1.7);
+  height: calc(var(--touch) * 1.7);
+  border: 0;
+  background:
+    radial-gradient(closest-side, #ef8433 calc(100% - 7px), transparent calc(100% - 6px)),
+    conic-gradient(#fff3d6 calc(var(--heat, 0) * 1turn), rgb(var(--color-ink-rgb) / 72%) 0);
+  color: var(--color-ink);
+}
+
+.touch__trigger.is-held {
+  box-shadow: 0 0 1.5rem rgb(255 155 74 / 80%);
+}
+
+.touch__trigger[data-gun='overheated'] {
+  background:
+    radial-gradient(closest-side, #8f1f1c calc(100% - 7px), transparent calc(100% - 6px)),
+    conic-gradient(var(--color-alert) calc(var(--heat, 0) * 1turn), rgb(var(--color-ink-rgb) / 72%) 0);
+  color: #fff;
+}
+
+.touch__missile span {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.125rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+.touch__missile[data-state='loading'] .icon {
+  opacity: 0.4;
+}
+
+.touch__missile[data-state='empty'] {
+  border-color: var(--color-alert);
+  color: var(--color-muted);
+}
+
+.touch__missile[data-state='empty'] span {
+  background: #8f1f1c;
+  color: #fff;
+}
+
+/* The rest of the instruments makes room for the thumbs. */
+.hud.is-touch kbd,
+.hud.is-touch .tape,
+.hud.is-touch .weapons__missiles,
+.hud.is-touch .ability__name {
+  display: none;
+}
+
+.hud.is-touch .ability {
+  --size: var(--touch);
+}
+
+.hud.is-touch .abilities {
+  gap: calc(var(--touch) * 0.22);
+}
+
+/* One compact line for the gun. The missiles are counted on their button. */
+.hud.is-touch .weapons__gun {
+  grid-template: 'name level' auto 'meter meter' auto / 1fr auto;
+  width: 11rem;
+  flex: none;
+  padding: 0.375rem 0.625rem;
+}
+
+.hud.is-touch .weapons__gun :is(.weapons__state, .weapons__light) {
+  display: none;
+}
+
+.hud.is-touch .weapons__level {
+  font-size: 0;
+}
+
+.hud.is-touch .weapons__count {
+  font-size: 1rem;
+}
+
+/* The panel and the hints stay between the two thumbs. */
+.hud.is-touch .hud__middle {
+  justify-items: center;
+}
+
+.hud.is-touch .keys p {
+  max-width: calc(100vw - 25rem);
+}
+
+/* Held upright: the panel lies above the stick, so the sky in the middle stays free. */
+@media (max-aspect-ratio: 1 / 1) {
+  .hud.is-touch .hud__middle {
+    justify-self: stretch;
+    margin-bottom: calc(var(--touch) * 2.6 + 0.875rem);
+  }
+
+  .hud.is-touch .keys p {
+    max-width: calc(100vw - 2rem);
+  }
+
+  .hud.is-touch .hud__arms {
+    justify-self: start;
+  }
+
+  .hud.is-touch .weapons__warning {
+    left: 0;
+    translate: none;
+  }
+}
+
+/* Beside the bar of a boss, the number alone has to do. */
+@media (max-width: 52rem) {
+  .hud.is-touch .hud__score > span:first-child {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .hud.is-touch .hud__bar {
+    width: clamp(3.5rem, 20vw, 6rem);
+  }
+}
+
+/* The smallest phones. The pause menu can turn on full screen as well. */
+@media (max-width: 22rem) {
+  .hud__fullscreen {
+    display: none;
+  }
+}
+
+/* Menus need the whole of a small screen, so the instruments leave it to them. */
+.hud.is-touch[inert] {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}

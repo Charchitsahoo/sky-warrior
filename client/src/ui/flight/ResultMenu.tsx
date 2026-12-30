@@ -12,8 +12,11 @@ interface ResultMenuProps {
 /** Shown after the player's aircraft was destroyed. */
 export function ResultMenu({ result, onRestart }: ResultMenuProps) {
   const { sounds } = usePreferences();
+  const { score, best } = result;
+  const record = best > 0 && score > best;
   const rows = [
-    ['Score', result.score.toLocaleString('en-US')],
+    ['Score', score.toLocaleString('en-US')],
+    ...(best > 0 && !record ? [['Best this session', best.toLocaleString('en-US')] as const] : []),
     ['Enemies destroyed', String(result.kills)],
     ['Wave reached', String(result.wave)],
     ['Bosses defeated', String(result.bosses)],
@@ -26,7 +29,10 @@ export function ResultMenu({ result, onRestart }: ResultMenuProps) {
         <dl className="result">
           {rows.map(([name, value]) => (
             <div key={name}>
-              <dt>{name}</dt>
+              <dt>
+                {name}
+                {name === 'Score' && record && <strong className="result__record">New best</strong>}
+              </dt>
               <dd>{value}</dd>
             </div>
           ))}
